@@ -164,22 +164,30 @@ function Comment({ comment, alias, isOwner, onEdit, onDelete, badgeIcons }) {
     )
   }
 
+  const hasBadges = isFlagged(comment.loaf) || isFlagged(comment.firstTimer)
+
   return (
-    <p className="comment">
-      <strong>{alias}</strong> {comment.text}
-      <CommentBadges comment={comment} badgeIcons={badgeIcons} />
-      {isOwner && (
-        <span className="comment-actions">
-          <button className="link-button" onClick={() => setEditing(true)}>
-            Edit
-          </button>
-          <ConfirmButton
-            label="Delete"
-            confirmLabel="Really delete?"
-            onConfirm={() => onDelete(comment.id)}
-          />
-        </span>
+    <div className="comment">
+      <p className="comment-text">
+        <strong>{alias}</strong> {comment.text}
+      </p>
+      {(hasBadges || isOwner) && (
+        <div className="comment-meta">
+          <CommentBadges comment={comment} badgeIcons={badgeIcons} />
+          {isOwner && (
+            <span className="comment-actions">
+              <button className="link-button" onClick={() => setEditing(true)}>
+                Edit
+              </button>
+              <ConfirmButton
+                label="Delete"
+                confirmLabel="Really delete?"
+                onConfirm={() => onDelete(comment.id)}
+              />
+            </span>
+          )}
+        </div>
       )}
-    </p>
+    </div>
   )
 }

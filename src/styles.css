@@ -448,6 +448,19 @@ button:disabled {
   font-size: 0.9rem;
 }
 
+.comment-text {
+  margin: 0;
+}
+
+/* Badges and owner actions sit on their own row beneath the comment text. */
+.comment-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  margin-top: 0.3rem;
+}
+
 .comment strong {
   color: var(--accent);
   margin-right: 0.35rem;
@@ -534,13 +547,11 @@ button:disabled {
   display: inline-flex;
   align-items: center;
   gap: 0.35rem;
-  margin-left: 0.5rem;
   background: color-mix(in srgb, var(--accent) 12%, transparent);
   border: 1px solid color-mix(in srgb, var(--accent) 45%, transparent);
   border-radius: 999px;
   padding: 0.05rem 0.6rem 0.05rem 0.35rem;
   font-size: 0.8rem;
-  vertical-align: 1px;
 }
 
 .loaf-chip img {
@@ -591,7 +602,6 @@ button:disabled {
 }
 
 .comment-actions {
-  margin-left: 0.6rem;
   display: inline-flex;
   gap: 0.6rem;
 }
