@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import {
   fetchAll,
   addSong,
@@ -91,6 +91,28 @@ export default function App({ edition }) {
     // Jump to the new song's crate so the submission is always visible.
     setMonth(edition.crateKey(song.createdAt))
   }
+
+  // Fetches fresh data (not the page's loaded copy) so suggestions made by others
+  // since the page loaded are caught too. Matches on title AND artist, across every
+  // month/year of this edition's list: the title must match exactly (ignoring case and
+  // punctuation), the artist loosely (see artistsOverlap).
+  const checkDuplicate = useCallback(
+    async (song, artist) => {
+      const data = await fetchAll()
+      const wantSong = normalizeForMatch(song)
+      const wantArtist = normalizeForMatch(artist)
+      const matches = (data[edition.songsKey] || []).filter(
+        (s) =>
+          normalizeForMatch(s.song) === wantSong &&
+          artistsOverlap(normalizeForMatch(s.artist), wantArtist)
+      )
+      if (!matches.length) return null
+      return matches.reduce((latest, s) =>
+        new Date(s.createdAt) > new Date(latest.createdAt) ? s : latest
+      )
+    },
+    [edition]
+  )
 
   async function handleAddComment(songId, text, { loaf, firstTimer }) {
     const comment = await addComment({ songId, userId, text, loaf, firstTimer })
@@ -208,7 +230,11 @@ export default function App({ edition }) {
             {showForm ? 'Never mind' : edition.suggestLabel}
           </button>
           {showForm && (
-            <SongForm onSubmit={handleAddSong} genrePlaceholder={edition.genrePlaceholder} />
+            <SongForm
+              onSubmit={handleAddSong}
+              genrePlaceholder={edition.genrePlaceholder}
+              checkDuplicate={checkDuplicate}
+            />
           )}
         </>
       ) : (
@@ -251,4 +277,25 @@ function formatSeasonStart() {
     month: 'short',
     day: 'numeric',
   })
+}
+
+// Case-, accent- and punctuation-insensitive, so "Don’t Stop Me Now" matches "dont stop me now".
+function normalizeForMatch(value) {
+  return String(value || '')
+    .normalize('NFKD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/['’‘`]/g, '')
+    .replace(/[^\p{L}\p{N}]+/gu, ' ')
+    .trim()
+}
+
+// Loose artist match on normalized names: equal, or one contains the other as whole
+// words, so "Chick Corea" matches "Chick Corea & Return to Forever" (either way round)
+// but "Corea" doesn't match "Coreander".
+function artistsOverlap(a, b) {
+  if (!a || !b) return false
+  const padA = ` ${a} `
+  const padB = ` ${b} `
+  return padA.includes(padB) || padB.includes(padA)
 }

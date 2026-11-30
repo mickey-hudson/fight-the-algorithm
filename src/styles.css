@@ -779,3 +779,39 @@ body.theme-holiday #root {
 .theme-holiday .edition-link {
   color: #bfe8cb;
 }
+
+/* Duplicate-suggestion check (SongForm) */
+.duplicate-warning {
+  margin: 1rem 0 0;
+  padding: 0.6rem 0.8rem;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+  font-size: 0.9rem;
+}
+
+.form-actions .primary {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.same-song-icon {
+  height: 1.6em;
+  width: auto;
+  border-radius: 4px;
+}
+
+.spinner {
+  width: 0.9em;
+  height: 0.9em;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  border-radius: 50%;
+  animation: spin 0.7s linear infinite;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
