@@ -3,7 +3,7 @@
  *
  * Bound to a Google Sheet with five tabs (created by setup()):
  *   Users:          id | firstName | lastName | alias | createdAt
- *   Songs:          id | song | artist | genre | userId | notes | createdAt | inPlaylists
+ *   Songs:          id | song | artist | genre | userId | notes | createdAt | inPlaylists | pushedAt
  *   ChristmasSongs: same columns as Songs (the holiday edition's suggestions)
  *   Comments:  id | songId | userId | text | createdAt | loaf | firstTimer
  *   Playlists: month | spotifyUrl | appleMusicUrl
@@ -24,6 +24,12 @@
  * Only the curator (ADMIN_USER_ID) may change it, via the setInPlaylists
  * action.
  *
+ * Songs.pushedAt is when the curator marked the song as added: set when
+ * inPlaylists becomes 'true', cleared when it goes back to 'false'. The app's
+ * rolling Active list shows songs for ACTIVE_DAYS from pushedAt. Blank on new
+ * songs and on rows from before the column existed (so those are never on
+ * Active); run backfillPushedAt() once to seed Active from recent songs.
+ *
  * Songs, comments, and meatloafs reference their user by id, so renaming a
  * person (or changing their DJ alias) never orphans their rows. Sheets created
  * before Users existed hold plain names in those columns — run
@@ -37,7 +43,8 @@
  * UUIDs, so they never collide.
  *
  * Playlists: one row per monthly playlist (month = YYYY-MM, e.g. 2026-07)
- * plus one row with month = all for the master playlist, and one row per
+ * plus one row with month = all for the master playlist, one row with
+ * month = active for the rolling Active playlist, and one row per
  * year for the holiday playlist (month = christmas-YYYY, e.g. christmas-2026). Leave a URL cell
  * blank if that platform has no playlist. The curator (ADMIN_USER_ID) sets
  * these from the app via the setPlaylistLinks action; editing the sheet
@@ -58,7 +65,7 @@ var MEATLOAFS_SHEET = 'Meatloafs';
 var PLAYLISTS_SHEET = 'Playlists';
 
 var USERS_HEADERS = ['id', 'firstName', 'lastName', 'alias', 'createdAt'];
-var SONGS_HEADERS = ['id', 'song', 'artist', 'genre', 'userId', 'notes', 'createdAt', 'inPlaylists'];
+var SONGS_HEADERS = ['id', 'song', 'artist', 'genre', 'userId', 'notes', 'createdAt', 'inPlaylists', 'pushedAt'];
 var COMMENTS_HEADERS = ['id', 'songId', 'userId', 'text', 'createdAt', 'loaf', 'firstTimer'];
 var PLAYLISTS_HEADERS = ['month', 'spotifyUrl', 'appleMusicUrl'];
 
@@ -80,8 +87,13 @@ TEXT_COLUMNS[PLAYLISTS_SHEET] = ['month'];
 // keeps the toggle/form off everyone else's cards.
 var ADMIN_USER_ID = '70327eee-132f-4381-8aac-aaec1effa461';
 
-// Playlists.month is YYYY-MM, the literal "all" for the master playlist, or
-// christmas-YYYY for that year's holiday playlist.
+// Days a song stays on the rolling Active list, counted from pushedAt. Must
+// match ACTIVE_DAYS in src/months.js.
+var ACTIVE_DAYS = 30;
+
+// Playlists.month is YYYY-MM, the literal "all" for the master playlist,
+// "active" for the rolling Active playlist, or christmas-YYYY for that year's
+// holiday playlist.
 var MONTH_PATTERN = /^\d{4}-\d{2}$/;
 var CHRISTMAS_PLAYLIST_PATTERN = /^christmas-\d{4}$/;
 
@@ -248,6 +260,7 @@ function addSong(body) {
     notes: clean(body.notes),
     createdAt: new Date().toISOString(),
     inPlaylists: 'false',
+    pushedAt: '',
   };
   appendRecord(sheetName, SONGS_HEADERS, record);
   return { song: record };
@@ -265,6 +278,13 @@ function setInPlaylists(body) {
 
   var record = found.record;
   record.inPlaylists = clean(body.inPlaylists) === 'true' ? 'true' : 'false';
+  // Marking added starts the song's time on Active (a repeat click keeps the
+  // original stamp); unmarking undoes a mis-click, and re-marking starts fresh.
+  if (record.inPlaylists === 'true') {
+    if (!record.pushedAt) record.pushedAt = new Date().toISOString();
+  } else {
+    record.pushedAt = '';
+  }
   writeRecord(found, SONGS_HEADERS, record);
   return { song: record };
 }
@@ -277,8 +297,13 @@ function setPlaylistLinks(body) {
   }
 
   var month = clean(body.month);
-  if (month !== 'all' && !MONTH_PATTERN.test(month) && !CHRISTMAS_PLAYLIST_PATTERN.test(month)) {
-    return { error: 'Month must be "all", YYYY-MM, or christmas-YYYY' };
+  if (
+    month !== 'all' &&
+    month !== 'active' &&
+    !MONTH_PATTERN.test(month) &&
+    !CHRISTMAS_PLAYLIST_PATTERN.test(month)
+  ) {
+    return { error: 'Month must be "all", "active", YYYY-MM, or christmas-YYYY' };
   }
 
   var record = {
@@ -588,6 +613,33 @@ function migrateToUsers() {
     }
     range.setValues(values);
   });
+}
+
+/**
+ * One-time backfill so the Active list isn't empty on launch. Run from the
+ * editor after re-running setup() (which adds the pushedAt header). For songs
+ * marked 'true' that were created in the last ACTIVE_DAYS days and have no
+ * pushedAt, sets pushedAt = createdAt. Older songs and legacy blank rows stay
+ * off Active. Safe to re-run: songs that already have a pushedAt are skipped.
+ */
+function backfillPushedAt() {
+  var sheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(SONGS_SHEET);
+  var header = sheet.getRange(1, 1, 1, sheet.getLastColumn()).getValues()[0];
+  if (header.indexOf('pushedAt') === -1) throw new Error('No pushedAt column — run setup() first');
+
+  var cutoff = Date.now() - ACTIVE_DAYS * 24 * 60 * 60 * 1000;
+  var values = sheet.getDataRange().getValues();
+  var updated = 0;
+  for (var r = 1; r < values.length; r++) {
+    var record = rowToRecord(values[r], SONGS_HEADERS);
+    if (!record.id || record.pushedAt || record.inPlaylists !== 'true') continue;
+    var created = new Date(record.createdAt).getTime();
+    if (isNaN(created) || created < cutoff) continue;
+    record.pushedAt = record.createdAt;
+    writeRecord({ sheet: sheet, rowIndex: r + 1 }, SONGS_HEADERS, record);
+    updated++;
+  }
+  Logger.log('backfillPushedAt: set pushedAt on %s song(s)', String(updated));
 }
 
 function jsonResponse(data) {

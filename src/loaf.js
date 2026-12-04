@@ -3,7 +3,7 @@
 // Log is just the feed of those moments, derived entirely from data the app
 // already has — no backend involved.
 
-import { monthKey } from './months'
+import { inCrate, monthKey } from './months'
 
 // Badge flags arrive as booleans from the mock backend and as 'true'/'false'
 // strings from the Sheets backend.
@@ -11,13 +11,14 @@ export function isFlagged(value) {
   return value === true || String(value).toLowerCase() === 'true'
 }
 
-// Loaf moments for the given crate ('all' = every crate), newest first.
+// Loaf moments for the given crate ('all' = every crate, 'active' = songs on
+// the rolling Active list), newest first.
 // crateKey maps a song's createdAt to its crate — months by default, years on
 // the holiday page (see editions.js).
 export function loafLog(songs, comments, crate, crateKey = monthKey) {
   const songsById = new Map(
     songs
-      .filter((s) => crate === 'all' || crateKey(s.createdAt) === crate)
+      .filter((s) => inCrate(s, crate, crateKey))
       .map((s) => [s.id, s])
   )
   return comments

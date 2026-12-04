@@ -437,6 +437,21 @@ button:disabled {
   color: var(--text-muted);
 }
 
+/* Days left on the rolling Active list (only shown on the Active crate). */
+.active-tag {
+  margin-left: 0.5rem;
+  border: 1px solid color-mix(in srgb, var(--accent) 55%, transparent);
+  border-radius: 999px;
+  padding: 0.05rem 0.5rem;
+  color: var(--accent);
+  white-space: nowrap;
+}
+
+/* Shown after suggesting a song, which lands on its month, not Active. */
+.add-notice {
+  color: var(--text-muted);
+}
+
 .comments {
   border-top: 1px solid var(--border);
   margin-top: 0.75rem;

@@ -5,6 +5,7 @@ import LoafLog from './LoafLog'
 import PlaylistLinks from './PlaylistLinks'
 import PlaylistLinksAdmin from './PlaylistLinksAdmin'
 import { aliasOf } from '../users'
+import { ACTIVE, inCrate, isActive } from '../months'
 
 export default function SongList({
   edition,
@@ -52,10 +53,16 @@ export default function SongList({
       .map((key) => ({ key, label: crateLabel(key), count: counts.get(key) }))
   }, [songs, edition, crateKey, crateLabel])
 
+  const activeCount = useMemo(
+    () => (edition.hasActive ? songs.filter((s) => isActive(s)).length : null),
+    [songs, edition]
+  )
+
   const inMonth = useMemo(
-    () => (month === 'all' ? songs : songs.filter((s) => crateKey(s.createdAt) === month)),
+    () => songs.filter((s) => inCrate(s, month, crateKey)),
     [songs, month, crateKey]
   )
+  const onActive = month === ACTIVE
 
   const playlistKey = edition.playlistKey(month)
   const playlistLabel = playlistKey ? edition.playlistLabel(month) : ''
@@ -73,7 +80,8 @@ export default function SongList({
     .filter((s) => !genre || s.genre === genre)
     .filter((s) => !recommenderId || s.userId === recommenderId)
     .slice()
-    .sort((a, b) => (new Date(b.createdAt) - new Date(a.createdAt)) * (newestFirst ? 1 : -1))
+    // Active is ordered by when songs joined it; everything else by when they were suggested.
+    .sort((a, b) => (sortDate(b, onActive) - sortDate(a, onActive)) * (newestFirst ? 1 : -1))
 
   if (songs.length === 0) {
     return <p className="status">No suggestions yet — be the first!</p>
@@ -84,6 +92,7 @@ export default function SongList({
       <MonthPills
         months={months}
         total={songs.length}
+        activeCount={activeCount}
         selected={month}
         onSelect={handleSelectMonth}
       />
@@ -165,7 +174,9 @@ export default function SongList({
 
           {inMonth.length === 0 && (
             <p className="status">
-              No suggestions in {crateLabel(month)} yet — be the first!
+              {onActive
+                ? 'Nothing on Active right now. Songs land here once they’re added to the playlists.'
+                : `No suggestions in ${crateLabel(month)} yet — be the first!`}
             </p>
           )}
           {inMonth.length > 0 && visible.length === 0 && (
@@ -180,6 +191,7 @@ export default function SongList({
                 usersById={usersById}
                 currentUserId={currentUserId}
                 isAdmin={isAdmin}
+                showActiveTag={onActive}
                 onSetInPlaylists={onSetInPlaylists}
                 onAddComment={onAddComment}
                 onEditSong={onEditSong}
@@ -194,6 +206,10 @@ export default function SongList({
       )}
     </section>
   )
+}
+
+function sortDate(song, onActive) {
+  return new Date(onActive ? song.pushedAt : song.createdAt)
 }
 
 function unique(values) {

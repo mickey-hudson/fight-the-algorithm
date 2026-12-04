@@ -1,4 +1,4 @@
-import { currentMonthKey, isHolidaySeason, monthKey, monthLabel } from './months'
+import { ACTIVE, currentMonthKey, isHolidaySeason, monthKey, monthLabel } from './months'
 import meatloafIcon from './assets/meatloaf.png'
 import scubaIcon from './assets/scuba-steve.png'
 import meatloafSantaIcon from './assets/meatloaf-santa.png'
@@ -9,7 +9,9 @@ import scubaSantaIcon from './assets/scuba-steve-santa.png'
 // from the edition instead of branching on which page they're on.
 //
 // A "crate" is the unit the pill strip filters by: a month (YYYY-MM) on the
-// main page, a year (YYYY) on the holiday page, or 'all' on either.
+// main page, a year (YYYY) on the holiday page, or 'all' on either. The main
+// page also has 'active', the rolling list of songs added to the playlists in
+// the last 30 days (see isActive in months.js).
 
 export const EDITIONS = {
   main: {
@@ -18,13 +20,22 @@ export const EDITIONS = {
     songsKey: 'songs',
     title: 'Fight the Algorithm',
     tagline: 'Songs from friends, not the feed.',
+    hasActive: true,
     crateKey: monthKey,
-    crateLabel: monthLabel,
+    crateLabel: (crate) => (crate === ACTIVE ? 'Active' : monthLabel(crate)),
     // Always show the current month, even before anyone has suggested anything.
     seedCrate: () => currentMonthKey(),
-    // Monthly playlists are keyed by month; 'all' is the master playlist.
+    // Open on the rolling Active list rather than the seed month.
+    initialCrate: () => ACTIVE,
+    // Playlists are keyed by month; 'all' is the master playlist and 'active'
+    // the rolling one.
     playlistKey: (crate) => crate,
-    playlistLabel: (crate) => (crate === 'all' ? 'Master playlist' : `${monthLabel(crate)} playlist`),
+    playlistLabel: (crate) =>
+      crate === 'all'
+        ? 'Master playlist'
+        : crate === ACTIVE
+          ? 'Active playlist'
+          : `${monthLabel(crate)} playlist`,
     canSubmit: () => true,
     suggestLabel: '+ Suggest a song',
     genrePlaceholder: 'Pop, Jazz, Hyperpop…',
@@ -35,6 +46,7 @@ export const EDITIONS = {
     id: 'holiday',
     list: 'christmas', // backend: the ChristmasSongs tab
     songsKey: 'christmasSongs',
+    hasActive: false,
     title: 'Fight the Algorithm: Holiday Edition',
     tagline: 'Songs from friends, not the mall speakers.',
     crateKey: (value) => {

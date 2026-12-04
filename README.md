@@ -20,6 +20,11 @@ shares song recommendations and comments on each other's picks.
 - **Comments** — comment on each other's picks; same creator-only edit/delete rule.
 - **Monthly crates** — a pill strip filters suggestions by month, plus an "All" view;
   genre and recommender filters within a month.
+- **Active** — the first pill and the default view: a rolling list of songs added to
+  the playlists in the last 30 days, newest first, each showing how many days it has
+  left. A song joins when the curator marks it as in the playlists (stamping
+  `pushedAt`), so a late-month suggestion gets its full 30 days. New suggestions
+  land on their month until then.
 - **Comment badges** — while writing a comment you can tag it **L.O.A.F.**
   ("Listener Obsessed, Absolute Fire" — the meatloaf icon with red letters) and/or
   **First Timer** (Scuba Steve — the song was new to you). Deliberately not scores:
@@ -30,7 +35,8 @@ shares song recommendations and comments on each other's picks.
   comment). Newest first with a shuffle button, because order means nothing. Derived
   on the client from data already fetched — no backend involvement.
 - **Playlist links** — a links row under the month pills points to that month's
-  Spotify / Apple Music playlist ("All" shows the master playlist). Links live in the
+  Spotify / Apple Music playlist ("All" shows the master playlist, "Active" the
+  rolling one). Links live in the
   hand-maintained **Playlists** sheet tab; months without a row simply show no links.
 
 - **Holiday edition** — a separate red-and-green winter page at `/holiday/` for
@@ -70,7 +76,7 @@ Four tabs in the Google Sheet, which doubles as an admin UI (edit/delete rows di
 | Tab       | Columns                                                     |
 | --------- | ----------------------------------------------------------- |
 | Users     | id, firstName, lastName, alias, createdAt                   |
-| Songs     | id, song, artist, genre, userId, notes, createdAt           |
+| Songs     | id, song, artist, genre, userId, notes, createdAt, inPlaylists, pushedAt |
 | Comments  | id, songId, userId, text, createdAt, loaf, firstTimer       |
 | Playlists | month, spotifyUrl, appleMusicUrl                            |
 
@@ -81,4 +87,5 @@ as an archive.
 The first three tabs are written by the app. **Playlists** is maintained by hand
 (whoever curates the playlists): one row per monthly playlist with `month` as
 `YYYY-MM` (e.g. `2026-07`), plus one row with `month` = `all` for the master
-playlist of every song. Leave a URL cell blank if that platform has no playlist.
+playlist of every song and one with `month` = `active` for the rolling Active
+playlist. Leave a URL cell blank if that platform has no playlist.
