@@ -18,6 +18,37 @@ export function currentMonthKey() {
   return monthKey(new Date())
 }
 
+// The rolling Active crate: a song is on it for ACTIVE_DAYS from pushedAt, the
+// moment the curator marked it as added to the playlists. Must match
+// ACTIVE_DAYS in apps-script/Code.gs.
+export const ACTIVE = 'active'
+export const ACTIVE_DAYS = 30
+const DAY_MS = 24 * 60 * 60 * 1000
+
+export function activeUntil(song) {
+  const pushed = new Date(song.pushedAt || '')
+  return isNaN(pushed) ? null : new Date(pushed.getTime() + ACTIVE_DAYS * DAY_MS)
+}
+
+export function isActive(song, now = new Date()) {
+  const until = activeUntil(song)
+  return Boolean(until) && now < until
+}
+
+// Whole days left on Active, rounded up: 1 on the last day, 0 once it's off.
+export function activeDaysLeft(song, now = new Date()) {
+  const until = activeUntil(song)
+  return until ? Math.max(0, Math.ceil((until - now) / DAY_MS)) : 0
+}
+
+// Whether a song belongs in a crate: 'all', 'active', or a crateKey value
+// (a month on the main page, a year on the holiday page).
+export function inCrate(song, crate, crateKey = monthKey, now = new Date()) {
+  if (crate === 'all') return true
+  if (crate === ACTIVE) return isActive(song, now)
+  return crateKey(song.createdAt) === crate
+}
+
 // The holiday season runs from the day after US Thanksgiving (the fourth
 // Thursday of November) through December 31. Must match holidaySeasonStart()
 // in apps-script/Code.gs.
@@ -37,6 +68,7 @@ export function isHolidaySeason(now = new Date()) {
 export function normalizeMonth(value) {
   const v = String(value || '').trim()
   if (v.toLowerCase() === 'all') return 'all'
+  if (v.toLowerCase() === ACTIVE) return ACTIVE
   if (/^christmas-\d{4}$/i.test(v)) return v.toLowerCase()
   if (/^\d{4}-\d{2}$/.test(v)) return v
   return monthKey(v)

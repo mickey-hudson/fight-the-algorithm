@@ -3,6 +3,7 @@ import CommentSection from './CommentSection'
 import ConfirmButton from './ConfirmButton'
 import SongForm from './SongForm'
 import { aliasOf } from '../users'
+import { activeDaysLeft, activeUntil } from '../months'
 
 export default function SongCard({
   song,
@@ -10,6 +11,7 @@ export default function SongCard({
   usersById,
   currentUserId,
   isAdmin,
+  showActiveTag = false,
   onSetInPlaylists,
   onAddComment,
   onEditSong,
@@ -50,6 +52,7 @@ export default function SongCard({
       <p className="song-meta">
         from <strong>{aliasOf(usersById, song.userId)}</strong> ·{' '}
         {formatDate(song.createdAt)}
+        {showActiveTag && <ActiveTag song={song} />}
       </p>
 
       <div className="card-actions">
@@ -96,6 +99,17 @@ export default function SongCard({
         />
       )}
     </li>
+  )
+}
+
+// How long the song has left on the rolling Active list.
+function ActiveTag({ song }) {
+  const days = activeDaysLeft(song)
+  if (!days) return null
+  return (
+    <span className="active-tag" title={`On Active until ${formatDate(activeUntil(song))}`}>
+      {days === 1 ? 'last day on Active' : `${days} days left on Active`}
+    </span>
   )
 }
 

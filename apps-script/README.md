@@ -71,6 +71,25 @@ blank is treated as **already in the playlists** — only new songs (written wit
 `false`) show up as not-yet-added. To flag an old song as missing, set its cell
 to `false` by hand.
 
+## The rolling Active list (pushedAt)
+
+The Songs tab's `pushedAt` column is when the curator marked a song as added to
+the playlists. `setInPlaylists` stamps it when `inPlaylists` becomes `true` and
+clears it when it goes back to `false`. The app's **Active** pill shows each song
+for 30 days from `pushedAt` (`ACTIVE_DAYS`, in both `Code.gs` and `src/months.js`),
+then it rolls off; it stays on its month and on All.
+
+Adding this to an existing sheet:
+
+1. Update the script and re-run `setup()`, which adds the `pushedAt` header.
+2. Run **`backfillPushedAt`** once from the function dropdown. Songs marked
+   `true` that were created in the last 30 days get `pushedAt = createdAt`, so
+   Active isn't empty on launch. Older songs and blank (legacy) rows stay off
+   Active. Safe to re-run.
+3. Redeploy (**Manage deployments → Edit → New version**).
+4. Add an `active` row to **Playlists** with the Active playlist's share links
+   (or set them from the app on the Active pill).
+
 ## L.O.A.F. / First Timer comment badges
 
 Comments carry two badge columns, `loaf` ("Listener Obsessed, Absolute Fire") and
@@ -111,8 +130,10 @@ The **Playlists** tab still works too, if you'd rather edit it by hand:
 | ------- | -------------------------------- | ------------------------------- |
 | 2026-07 | https://open.spotify.com/…       | https://music.apple.com/…       |
 | all     | https://open.spotify.com/…       | https://music.apple.com/…       |
+| active  |                                  | https://music.apple.com/…       |
 
-- `month` is `YYYY-MM`; the single `all` row is the master playlist of every song.
+- `month` is `YYYY-MM`; the single `all` row is the master playlist of every song,
+  and the single `active` row is the rolling Active playlist.
 - Leave a URL cell blank if that platform doesn't have the playlist.
 - The app picks up changes on next load — no redeploy needed either way.
 

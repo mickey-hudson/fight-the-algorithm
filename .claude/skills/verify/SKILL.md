@@ -17,24 +17,30 @@ description: How to run and verify fight-the-algorithm changes in a real browser
 
 - Use the claude-in-chrome tools against the localhost URL.
 - Skip the identity gate and reset to seed data in one shot:
-  `localStorage.removeItem('fta-mock-data-v4'); localStorage.setItem('fta-user-id','seed-u1'); location.reload()`
-  (seed-u1 = Sam aka DJ Samwise; or clear `fta-user-id` to exercise the picker.)
+  `localStorage.removeItem('fta-mock-data-v5'); localStorage.setItem('fta-user-id','seed-u1'); location.reload()`
+  (seed-u1 = Sam aka DJ Samwise, who is also an admin in mock mode — see
+  `ADMIN_USER_IDS` in `src/config.js` — so the playlist toggle shows; use seed-u2
+  to see a non-admin. Or clear `fta-user-id` to exercise the picker.)
 - Seed data (see `MOCK_SEED` in `src/api.js`): 3 users, 3 songs — Paranoid Android
   (Jul, 1 L.O.A.F. comment), Pink Pony Club (Jul, 1 L.O.A.F. + First Timer comment),
-  Pink Moon (Jun, none) — dates fixed in 2026. Holiday page (`christmasSongs`):
+  Pink Moon (Jun, none) — dates fixed in 2026. Plus five songs dated relative to the
+  first seed load for the rolling **Active** list (the main page's default pill):
+  Espresso and Archangel (pushed 1 and 29 days ago, on Active), Maps and Harvest Moon
+  (pushed 31 and 40 days ago, rolled off), and Glue (suggested yesterday,
+  `inPlaylists: 'false'`, not on Active). Holiday page (`christmasSongs`):
   Christmas Wrapping (1 L.O.A.F. comment) and Christmas Time Is Here, both Dec 2025,
   plus a `christmas-2025` playlist row.
 - Holiday submissions (and the main-page link) only show from the day after
   Thanksgiving through Dec 31. To test them at another time, run
   this before the app script loads (or stub `isHolidaySeason` in `src/months.js`
   temporarily): override `Date` so it falls in that window.
-- To test volume behavior, write a custom `fta-mock-data-v4` blob to localStorage
+- To test volume behavior, write a custom `fta-mock-data-v5` blob to localStorage
   and reload (shape: `{ users, songs, christmasSongs, comments, playlists }`; comments carry
   boolean `loaf` / `firstTimer` badge flags — see `MOCK_SEED`).
 
 ## Cleanup
 
-- `localStorage.removeItem('fta-mock-data-v4'); localStorage.removeItem('fta-user-id')`
+- `localStorage.removeItem('fta-mock-data-v5'); localStorage.removeItem('fta-user-id')`
 - Kill the vite process, restore `src/config.js`, confirm with `git status` that
   only intended files are dirty.
 

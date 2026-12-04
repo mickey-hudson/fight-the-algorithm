@@ -29,9 +29,11 @@ const HOLIDAY_PATH = '/holiday/'
 export default function App({ edition }) {
   const [userId, setUserId] = useState(() => localStorage.getItem(USER_KEY) || '')
   // The selected crate: a month on the main page, a year on the holiday page.
-  // The holiday page has no current crate outside the holiday season, so it picks one
-  // once the songs load (see below).
-  const [month, setMonth] = useState(() => edition.seedCrate() || 'all')
+  // The main page opens on Active. The holiday page has no current crate outside the
+  // holiday season, so it picks one once the songs load (see below).
+  const [month, setMonth] = useState(
+    () => edition.initialCrate?.() || edition.seedCrate() || 'all'
+  )
   const [users, setUsers] = useState([])
   const [songs, setSongs] = useState([])
   const [comments, setComments] = useState([])
@@ -40,6 +42,8 @@ export default function App({ edition }) {
   const [error, setError] = useState('')
   const [showForm, setShowForm] = useState(false)
   const [editingProfile, setEditingProfile] = useState(false)
+  // After a suggestion: explains why it isn't on Active yet. Cleared on crate switch.
+  const [addNotice, setAddNotice] = useState('')
 
   useEffect(() => {
     fetchAll()
@@ -88,8 +92,18 @@ export default function App({ edition }) {
     const song = await addSong({ ...fields, userId, list: edition.list })
     setSongs((prev) => [...prev, song])
     setShowForm(false)
-    // Jump to the new song's crate so the submission is always visible.
+    // Jump to the new song's crate so the submission is always visible. On the main
+    // page that's its month, not Active: songs join Active once they're in the playlists.
     setMonth(edition.crateKey(song.createdAt))
+    if (edition.hasActive) {
+      const curator = usersById[ADMIN_USER_IDS[0]]?.alias || 'the curator'
+      setAddNotice(`Added! It’ll show up on Active once ${curator} adds it to the playlists.`)
+    }
+  }
+
+  function handleSelectMonth(key) {
+    setAddNotice('')
+    setMonth(key)
   }
 
   // Fetches fresh data (not the page's loaded copy) so suggestions made by others
@@ -245,6 +259,7 @@ export default function App({ edition }) {
 
       {loading && <p className="status">Loading suggestions…</p>}
       {error && <p className="status error">Couldn’t load suggestions: {error}</p>}
+      {addNotice && <p className="status add-notice">{addNotice}</p>}
       {!loading && !error && (
         <SongList
           edition={edition}
@@ -253,7 +268,7 @@ export default function App({ edition }) {
           playlists={playlists}
           usersById={usersById}
           month={month}
-          onSelectMonth={setMonth}
+          onSelectMonth={handleSelectMonth}
           currentUserId={userId}
           isAdmin={isAdmin}
           onSetInPlaylists={handleSetInPlaylists}

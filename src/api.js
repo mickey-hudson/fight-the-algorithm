@@ -72,7 +72,7 @@ export async function deleteComment(fields) {
 }
 
 export async function setInPlaylists({ list, ...fields }) {
-  if (isMockMode) return mockEdit(songsCollection(list), fields)
+  if (isMockMode) return mockSetInPlaylists(songsCollection(list), fields)
   const data = await post({ action: 'setInPlaylists', list, ...fields })
   return data.song
 }
@@ -99,7 +99,14 @@ export async function editUser(fields) {
 
 // v3: meatloafs became loaf/firstTimer badge flags on comments.
 // v4: holiday edition (christmasSongs + christmas-YYYY playlist rows).
-const MOCK_KEY = 'fta-mock-data-v4'
+// v5: pushedAt + the rolling Active list (seed songs dated relative to today).
+const MOCK_KEY = 'fta-mock-data-v5'
+
+// Seed dates relative to when the seed is first loaded, so the Active list
+// always has songs at the edges of its 30-day window.
+function daysAgo(days) {
+  return new Date(Date.now() - days * 24 * 60 * 60 * 1000).toISOString()
+}
 
 const MOCK_SEED = {
   users: [
@@ -152,6 +159,62 @@ const MOCK_SEED = {
       userId: 'seed-u3',
       notes: 'Two minutes of perfect quiet.',
       createdAt: '2026-06-15T12:00:00.000Z',
+    },
+    // Active: pushed 1 and 29 days ago are on it; 31 and 40 days ago have rolled off.
+    {
+      id: 'seed-4',
+      song: 'Espresso',
+      artist: 'Sabrina Carpenter',
+      genre: 'Pop',
+      userId: 'seed-u2',
+      notes: 'Pure sugar, no apologies.',
+      createdAt: daysAgo(3),
+      inPlaylists: 'true',
+      pushedAt: daysAgo(1),
+    },
+    {
+      id: 'seed-5',
+      song: 'Archangel',
+      artist: 'Burial',
+      genre: 'Electronic',
+      userId: 'seed-u3',
+      notes: 'Night bus music.',
+      createdAt: daysAgo(30),
+      inPlaylists: 'true',
+      pushedAt: daysAgo(29),
+    },
+    {
+      id: 'seed-6',
+      song: 'Maps',
+      artist: 'Yeah Yeah Yeahs',
+      genre: 'Indie',
+      userId: 'seed-u1',
+      notes: 'Wait, they don’t love you like I love you.',
+      createdAt: daysAgo(33),
+      inPlaylists: 'true',
+      pushedAt: daysAgo(31),
+    },
+    {
+      id: 'seed-7',
+      song: 'Harvest Moon',
+      artist: 'Neil Young',
+      genre: 'Folk',
+      userId: 'seed-u2',
+      notes: 'For the slow dance at the end of the night.',
+      createdAt: daysAgo(42),
+      inPlaylists: 'true',
+      pushedAt: daysAgo(40),
+    },
+    // Suggested recently but not added to the playlists yet: on its month, not Active.
+    {
+      id: 'seed-8',
+      song: 'Glue',
+      artist: 'Bicep',
+      genre: 'Electronic',
+      userId: 'seed-u3',
+      notes: '',
+      createdAt: daysAgo(1),
+      inPlaylists: 'false',
     },
   ],
   christmasSongs: [
@@ -213,6 +276,11 @@ const MOCK_SEED = {
       appleMusicUrl: 'https://music.apple.com/playlist/master-demo',
     },
     {
+      month: 'active',
+      spotifyUrl: '',
+      appleMusicUrl: 'https://music.apple.com/playlist/active-demo',
+    },
+    {
       month: '2026-07',
       spotifyUrl: 'https://open.spotify.com/playlist/jul-demo',
       appleMusicUrl: '',
@@ -270,6 +338,16 @@ async function mockEdit(collection, { id, requester, ...fields }) {
   Object.assign(record, fields)
   localStorage.setItem(MOCK_KEY, JSON.stringify(data))
   return record
+}
+
+// Mirrors setInPlaylists in apps-script/Code.gs: marking a song added stamps
+// pushedAt (unless it already has one); unmarking clears it.
+async function mockSetInPlaylists(collection, { inPlaylists, ...fields }) {
+  const data = mockLoad()
+  const song = data[collection].find((r) => r.id === fields.id)
+  const added = inPlaylists === 'true'
+  const pushedAt = added ? song?.pushedAt || new Date().toISOString() : ''
+  return mockEdit(collection, { ...fields, inPlaylists: added ? 'true' : 'false', pushedAt })
 }
 
 function mockAliasTaken(data, alias, excludeId) {
