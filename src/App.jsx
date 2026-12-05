@@ -107,19 +107,25 @@ export default function App({ edition }) {
   }
 
   // Fetches fresh data (not the page's loaded copy) so suggestions made by others
-  // since the page loaded are caught too. Matches on title AND artist, across every
-  // month/year of this edition's list: the title must match exactly (ignoring case and
-  // punctuation), the artist loosely (see artistsOverlap).
+  // since the page loaded are caught too. Searches every month/year of this edition's
+  // list. A song picked from Apple Music matches any stored song with the same appleId,
+  // however it's spelled. Otherwise (or when no id matches) it's title AND artist: the
+  // title must match exactly (ignoring case and punctuation), the artist loosely (see
+  // artistsOverlap).
   const checkDuplicate = useCallback(
-    async (song, artist) => {
+    async (song, artist, appleId) => {
       const data = await fetchAll()
+      const stored = data[edition.songsKey] || []
       const wantSong = normalizeForMatch(song)
       const wantArtist = normalizeForMatch(artist)
-      const matches = (data[edition.songsKey] || []).filter(
-        (s) =>
-          normalizeForMatch(s.song) === wantSong &&
-          artistsOverlap(normalizeForMatch(s.artist), wantArtist)
-      )
+      const sameId = appleId ? stored.filter((s) => String(s.appleId || '') === appleId) : []
+      const matches = sameId.length
+        ? sameId
+        : stored.filter(
+            (s) =>
+              normalizeForMatch(s.song) === wantSong &&
+              artistsOverlap(normalizeForMatch(s.artist), wantArtist)
+          )
       if (!matches.length) return null
       return matches.reduce((latest, s) =>
         new Date(s.createdAt) > new Date(latest.createdAt) ? s : latest

@@ -1,6 +1,6 @@
 # 002: Pick the exact song when suggesting
 
-**Status:** Ready
+**Status:** Built (frontend verified in mock mode); backend awaiting `setup()` + deploy
 **Depends on:** 001 (only for the `MOCK_KEY` / seed shape it leaves behind)
 
 ## Why
@@ -10,10 +10,11 @@ suggestion to the exact Apple Music track gives us:
 - **The Apple catalog ID that spec 003 needs** to add songs to playlists automatically.
   The iTunes `trackId` *is* that ID: the Dec 4, 2026 write test added
   `trackId` 991385384 to a playlist unchanged.
-- Canonical title/artist spelling, artwork and a 30-second preview on the card.
+- Canonical title/artist spelling and artwork on the card, plus a 30-second preview
+  while picking the version in the form.
 - A dupe check that catches the same track under a different spelling.
-- A direct Apple Music link on each card, which speeds up Chuck's manual adds
-  (Spotify, and the fallback when Apple automation fails).
+- An admin-only Apple Music link on each matched card, so Chuck can open the exact
+  track and add it to the playlists in one click.
 
 ## The iTunes Search API
 
@@ -21,7 +22,8 @@ suggestion to the exact Apple Music track gives us:
 - Free, no auth, **CORS open** (`access-control-allow-origin: *`, checked Dec 4,
   2026), so the browser calls it directly. The rate limit is about **20 calls/min per IP**.
 - Fields we use from each `results[]` item: `trackId`, `trackName`, `artistName`,
-  `collectionName`, `artworkUrl100`, `previewUrl`, `trackViewUrl`, `primaryGenreName`.
+  `collectionName`, `artworkUrl100`, `previewUrl`, `primaryGenreName`. The admin
+  link is built from `trackId`, so we don't store `trackViewUrl`.
   It doesn't return an ISRC.
 - Artwork at other sizes: replace `100x100bb` in `artworkUrl100` (e.g. `300x300bb`).
 
@@ -48,7 +50,9 @@ suggestion to the exact Apple Music track gives us:
    `unmatched`. A broken search must never block a suggestion.
 6. **Editing a song** (`SongForm` with `initial`) shows the existing match row. Editing
    Song/Artist text by hand clears the match (back to choosing). Saving without
-   touching them keeps it.
+   touching them keeps it. A legacy song (blank `matchStatus`) shows "Not matched to
+   Apple Music" with a **Search Apple Music** link; saving it untouched leaves the
+   three fields blank, so fixing a note never forces a pick.
 
 ## Data
 
@@ -63,7 +67,8 @@ New Songs columns, appended after `pushedAt` (shared by ChristmasSongs):
 **Backend (`Code.gs`):**
 - Append the three columns to `SONGS_HEADERS`; update the header comment and
   `apps-script/README.md`. Re-running `setup()` adds the headers.
-- `addSong` / `editSong` accept the three fields. Validate them: `appleId` must match
+- `addSong` / `editSong` accept the three fields. `editSong` leaves them alone when
+  the request has no `matchStatus`, so an older frontend's edit doesn't wipe a match. Validate them: `appleId` must match
   `/^\d+$/`, `artworkUrl` must start with `https://`, and `matchStatus` must be one of the two
   values. Anything else is stored blank. `matchStatus = matched` requires a valid
   `appleId`, or it's stored as `unmatched`.
@@ -71,9 +76,13 @@ New Songs columns, appended after `pushedAt` (shared by ChristmasSongs):
 
 ## Elsewhere in the app
 
-- **`SongCard`**: when `artworkUrl` is set, show a small artwork thumbnail by the title,
-  and an "Apple Music" link to `https://music.apple.com/us/song/<appleId>`. Nothing
-  changes for unmatched or legacy songs.
+- **`SongCard`**: when `artworkUrl` is set, show a small artwork thumbnail by the title.
+  No preview player on the card, and no Apple Music link for non-admins: previewing
+  is for picking the right version in the form, and after that all listening happens
+  through the playlists. Nothing changes for unmatched or legacy songs.
+- **Admin link**: admins (`ADMIN_USER_IDS`) see an "Apple Music" link on matched
+  cards, next to the playlist toggle, to `https://music.apple.com/us/song/<appleId>`
+  (new tab). It's there so Chuck can open the exact track to add it by hand.
 - **Dupe check** (`checkDuplicate` in `App.jsx`): if the candidate has an `appleId`, a
   stored song with the same `appleId` is a duplicate. Otherwise, or when no ID matches,
   fall back to today's title/artist fuzzy match (`normalizeForMatch` /
@@ -89,12 +98,17 @@ New Songs columns, appended after `pushedAt` (shared by ChristmasSongs):
 
 - Backfilling `appleId` for existing songs (see open questions).
 - Any Apple Music account access; that's spec 003.
+- Links out to Apple Music (or any service) from song cards for non-admins, and
+  previews outside the form.
 
 ## Resolved decisions
 
 - Use the iTunes Search API, called from the browser with no proxy.
 - The user's pick is authoritative. We never auto-pick the top result for them.
 - Unmatched songs are allowed. Matching never blocks a suggestion.
+- Cards don't play previews, and only admins see the Apple Music link. Listening
+  happens through the playlists; previews exist only to help pick the version, and
+  the admin link exists only to help Chuck add songs.
 
 ## Open questions (none block the build)
 
@@ -102,25 +116,27 @@ New Songs columns, appended after `pushedAt` (shared by ChristmasSongs):
   up songs currently on Active and store an `appleId` only when the top iTunes hit's
   normalized title *and* artist match exactly. That would let spec 003's rotation
   manage them too. Default: skip it; those few songs roll off Active by hand.
-- **Storefront:** search and links use `country=us` / `/us/`. Fine unless someone
+- **Storefront:** search and the admin link use `country=us` / `/us/`. Fine unless someone
   in the group is outside the US.
 
 ## Verification (mock mode, `/verify`)
 
-- [ ] Typing "bat out of hell" / "meat loaf" shows ≤5 results with artwork; ▶ plays a
+- [x] Typing "bat out of hell" / "meat loaf" shows ≤5 results with artwork; ▶ plays a
   preview and a second ▶ stops the first.
-- [ ] Picking a result rewrites Song/Artist to the canonical names, fills an empty
+- [x] Picking a result rewrites Song/Artist to the canonical names, fills an empty
   Genre, and saves `appleId`, `artworkUrl`, `matchStatus = matched`.
-- [ ] "Can't find it" saves `matchStatus = unmatched` with blank `appleId`.
-- [ ] With the network to itunes.apple.com blocked, the form says search is unavailable
+- [x] "Can't find it" saves `matchStatus = unmatched` with blank `appleId`.
+- [x] With the network to itunes.apple.com blocked, the form says search is unavailable
   and still submits as unmatched.
-- [ ] The dupe check flags a song with the same `appleId` even when the title is
-  spelled differently ("Dont Stop Me Now" vs "Don't Stop Me Now").
-- [ ] Editing a matched song without touching Song/Artist keeps the match; changing
+- [x] The dupe check flags a song with the same `appleId` even when the title is
+  spelled differently (stored as "Bat Outta Hell!!" / "Meatloaf", which the fuzzy
+  match alone misses; picking Bat Out of Hell flags it).
+- [x] Editing a matched song without touching Song/Artist keeps the match; changing
   the text clears it.
-- [ ] Cards show artwork and the Apple Music link for matched songs only; admins see
-  "no Apple match" on unmatched ones.
-- [ ] The holiday page form behaves the same.
+- [x] Cards show artwork for matched songs only, with no preview. Admins see the
+  Apple Music link on matched cards and "no Apple match" on unmatched ones;
+  non-admins see neither.
+- [x] The holiday page form behaves the same.
 - [ ] Backend: after `setup()`, a live add stores the three columns; junk values
   (`appleId: "abc"`) are stored blank.
 

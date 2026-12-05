@@ -90,6 +90,29 @@ Adding this to an existing sheet:
 4. Add an `active` row to **Playlists** with the Active playlist's share links
    (or set them from the app on the Active pill).
 
+## Apple Music matching (appleId, artworkUrl, matchStatus)
+
+When someone suggests a song, the app searches Apple Music (the public iTunes
+Search API, called from the browser) and they pick the exact track, or choose
+"Can't find it". Songs and ChristmasSongs store the result in three columns:
+
+| Column | Value |
+|---|---|
+| `appleId` | the iTunes `trackId`, digits only (also the Apple Music catalog id) |
+| `artworkUrl` | the track's 100×100 artwork URL |
+| `matchStatus` | `matched` or `unmatched`; blank on rows from before matching |
+
+`addSong` and `editSong` validate them: a non-numeric `appleId` or a non-`https://`
+`artworkUrl` is stored blank, `matched` without a valid `appleId` becomes
+`unmatched`, and `unmatched` rows never keep an id or artwork. `editSong` leaves
+the three alone when the request has no `matchStatus`. The script itself never
+calls iTunes.
+
+Adding this to an existing sheet: update the script, re-run `setup()` (which adds
+the three headers to Songs and ChristmasSongs and formats `appleId` as plain text),
+then redeploy (**Manage deployments → Edit → New version**). Existing rows stay
+blank: no match, and no "no Apple match" note either.
+
 ## L.O.A.F. / First Timer comment badges
 
 Comments carry two badge columns, `loaf` ("Listener Obsessed, Absolute Fire") and

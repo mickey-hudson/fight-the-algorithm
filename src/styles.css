@@ -830,3 +830,140 @@ body.theme-holiday #root {
     transform: rotate(360deg);
   }
 }
+
+/* Apple Music matching (SongForm, specs/002) */
+.match-picker,
+.match-row,
+.match-note {
+  margin-top: 0.6rem;
+}
+
+.match-hint,
+.match-note {
+  margin: 0 0 0.4rem;
+  font-size: 0.85rem;
+  color: var(--text-muted);
+}
+
+.match-results {
+  list-style: none;
+  margin: 0 0 0.4rem;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+}
+
+.match-result {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.match-pick {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.35rem 0.5rem;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface-raised);
+  color: var(--text);
+  text-align: left;
+  font: inherit;
+  cursor: pointer;
+}
+
+.match-pick:hover {
+  border-color: var(--accent);
+}
+
+.match-row {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.35rem 0.5rem;
+  border: 1px solid var(--accent);
+  border-radius: 8px;
+}
+
+.match-art {
+  width: 40px;
+  height: 40px;
+  border-radius: 4px;
+  flex-shrink: 0;
+}
+
+.match-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  flex: 1;
+}
+
+.match-title,
+.match-sub {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.match-sub {
+  font-size: 0.8rem;
+  color: var(--text-muted);
+}
+
+.preview-button {
+  width: 2rem;
+  height: 2rem;
+  flex-shrink: 0;
+  border-radius: 50%;
+  border: 1px solid var(--border);
+  background: var(--surface-raised);
+  color: var(--text);
+  font-size: 0.75rem;
+  cursor: pointer;
+}
+
+.preview-button[aria-pressed='true'] {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.preview-button.placeholder {
+  visibility: hidden;
+}
+
+/* Song card artwork + admin-only Apple Music bits */
+.song-heading {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.song-heading-text {
+  min-width: 0;
+}
+
+.song-art {
+  width: 48px;
+  height: 48px;
+  border-radius: 6px;
+  flex-shrink: 0;
+}
+
+.apple-link,
+.no-match-note {
+  font-size: 0.8rem;
+  color: var(--text-muted);
+}
+
+.apple-link:hover {
+  color: var(--accent);
+}
+
+.no-match-note {
+  font-style: italic;
+}

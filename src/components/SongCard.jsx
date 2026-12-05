@@ -4,6 +4,7 @@ import ConfirmButton from './ConfirmButton'
 import SongForm from './SongForm'
 import { aliasOf } from '../users'
 import { activeDaysLeft, activeUntil } from '../months'
+import { appleMusicSongUrl } from '../itunes'
 
 export default function SongCard({
   song,
@@ -24,6 +25,8 @@ export default function SongCard({
   const [editing, setEditing] = useState(false)
   const isOwner = song.userId === currentUserId
   const added = inPlaylists(song)
+  // Matched to an Apple Music track (specs/002). Legacy rows have no matchStatus.
+  const matched = song.matchStatus === 'matched' && /^\d+$/.test(song.appleId || '')
 
   if (editing) {
     return (
@@ -43,11 +46,16 @@ export default function SongCard({
 
   return (
     <li className="card song-card">
-      <div className="song-title-row">
-        <h2>{song.song}</h2>
-        {song.genre && <span className="genre-chip">{song.genre}</span>}
+      <div className="song-heading">
+        {song.artworkUrl && <img src={song.artworkUrl} alt="" className="song-art" />}
+        <div className="song-heading-text">
+          <div className="song-title-row">
+            <h2>{song.song}</h2>
+            {song.genre && <span className="genre-chip">{song.genre}</span>}
+          </div>
+          <p className="song-artist">{song.artist}</p>
+        </div>
       </div>
-      <p className="song-artist">{song.artist}</p>
       {song.notes && <p className="song-notes">“{song.notes}”</p>}
       <p className="song-meta">
         from <strong>{aliasOf(usersById, song.userId)}</strong> ·{' '}
@@ -84,6 +92,23 @@ export default function SongCard({
           >
             {added ? '✓ In playlists' : 'Not in playlists'}
           </button>
+        )}
+        {/* Admin only: Chuck opens the exact track to add it. Everyone else listens
+            through the playlists, so there's no song link or preview for them. */}
+        {isAdmin && matched && (
+          <a
+            className="apple-link"
+            href={appleMusicSongUrl(song.appleId)}
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            Apple Music ↗
+          </a>
+        )}
+        {isAdmin && song.matchStatus === 'unmatched' && (
+          <span className="no-match-note" title="Add this one to the playlists by hand">
+            no Apple match
+          </span>
         )}
       </div>
 

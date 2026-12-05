@@ -100,7 +100,8 @@ export async function editUser(fields) {
 // v3: meatloafs became loaf/firstTimer badge flags on comments.
 // v4: holiday edition (christmasSongs + christmas-YYYY playlist rows).
 // v5: pushedAt + the rolling Active list (seed songs dated relative to today).
-const MOCK_KEY = 'fta-mock-data-v5'
+// v6: Apple Music matching (appleId / artworkUrl / matchStatus, specs/002).
+const MOCK_KEY = 'fta-mock-data-v6'
 
 // Seed dates relative to when the seed is first loaded, so the Active list
 // always has songs at the edges of its 30-day window.
@@ -141,6 +142,9 @@ const MOCK_SEED = {
       userId: 'seed-u1',
       notes: 'The key change at the end gets me every time.',
       createdAt: '2026-07-01T12:00:00.000Z',
+      appleId: '1675173768',
+      artworkUrl: 'https://is1-ssl.mzstatic.com/image/thumb/Music126/v4/41/bc/fb/41bcfb43-91d5-931d-5747-fb381803143f/23UMGIM21715.rgb.jpg/100x100bb.jpg',
+      matchStatus: 'matched',
     },
     {
       id: 'seed-2',
@@ -150,6 +154,9 @@ const MOCK_SEED = {
       userId: 'seed-u2',
       notes: 'Three songs in one. A classic for a reason.',
       createdAt: '2026-07-03T12:00:00.000Z',
+      appleId: '1097861770',
+      artworkUrl: 'https://is1-ssl.mzstatic.com/image/thumb/Music116/v4/07/60/ba/0760ba0f-148c-b18f-d0ff-169ee96f3af5/634904078164.png/100x100bb.jpg',
+      matchStatus: 'matched',
     },
     {
       id: 'seed-3',
@@ -171,6 +178,9 @@ const MOCK_SEED = {
       createdAt: daysAgo(3),
       inPlaylists: 'true',
       pushedAt: daysAgo(1),
+      appleId: '1752214923',
+      artworkUrl: 'https://is1-ssl.mzstatic.com/image/thumb/Music221/v4/a1/1c/ca/a11ccab6-7d4c-e041-d028-998bcebeb709/24UMGIM61704.rgb.jpg/100x100bb.jpg',
+      matchStatus: 'matched',
     },
     {
       id: 'seed-5',
@@ -182,6 +192,9 @@ const MOCK_SEED = {
       createdAt: daysAgo(30),
       inPlaylists: 'true',
       pushedAt: daysAgo(29),
+      appleId: '893175788',
+      artworkUrl: 'https://is1-ssl.mzstatic.com/image/thumb/Music116/v4/9d/0f/1c/9d0f1c2b-2fae-d8ac-3920-ce9ec5bc85b5/7982.jpg/100x100bb.jpg',
+      matchStatus: 'matched',
     },
     {
       id: 'seed-6',
@@ -206,6 +219,7 @@ const MOCK_SEED = {
       pushedAt: daysAgo(40),
     },
     // Suggested recently but not added to the playlists yet: on its month, not Active.
+    // Saved via "Can't find it", so admins see "no Apple match".
     {
       id: 'seed-8',
       song: 'Glue',
@@ -215,6 +229,9 @@ const MOCK_SEED = {
       notes: '',
       createdAt: daysAgo(1),
       inPlaylists: 'false',
+      appleId: '',
+      artworkUrl: '',
+      matchStatus: 'unmatched',
     },
   ],
   christmasSongs: [
@@ -227,6 +244,9 @@ const MOCK_SEED = {
       notes: 'The only Christmas song about running out of cranberry sauce.',
       createdAt: '2025-12-03T12:00:00.000Z',
       inPlaylists: 'true',
+      appleId: '793046501',
+      artworkUrl: 'https://is1-ssl.mzstatic.com/image/thumb/Music124/v4/d5/f5/95/d5f59504-af8b-2d14-cec3-57f538674fe4/888608005777.jpg/100x100bb.jpg',
+      matchStatus: 'matched',
     },
     {
       id: 'seed-x2',
