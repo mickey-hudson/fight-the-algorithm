@@ -46,14 +46,22 @@ export default function SongCard({
 
   return (
     <li className="card song-card">
-      {/* Artwork top-left; title, artist and genre stacked beside it, each on its own
-          line so long names wrap within their column instead of around the chip. */}
+      {/* Artwork top-left; title, then artist with the genre chip inline after it,
+          stacked beside it. Long names wrap within that column, never under the art. */}
       <div className="song-heading">
         {song.artworkUrl && <img src={song.artworkUrl} alt="" className="song-art" />}
         <div className="song-heading-text">
           <h2>{song.song}</h2>
-          <p className="song-artist">{song.artist}</p>
-          {song.genre && <span className="genre-chip">{song.genre}</span>}
+          <p className="song-artist">
+            {song.artist}
+            {/* A real space, not just margin: it vanishes when the chip wraps. */}
+            {song.genre && (
+              <>
+                {' '}
+                <span className="genre-chip">{song.genre}</span>
+              </>
+            )}
+          </p>
         </div>
       </div>
       {song.notes && <p className="song-notes">“{song.notes}”</p>}
