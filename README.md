@@ -16,7 +16,15 @@ shares song recommendations and comments on each other's picks.
   users by id, so editing your name or alias (via "edit profile" in the header) never
   orphans your stuff. Everything displays the DJ alias.
 - **Song suggestions** — anyone can suggest a song (title, artist, genre, notes);
-  only the person who suggested a song can edit or delete it.
+  only the person who suggested a song can edit or delete it. While typing, the form
+  searches Apple Music (the iTunes Search API) and you pick the exact version, with a
+  30-second preview to tell versions apart, or choose "Can't find it". A pick fills in
+  the canonical title/artist, stores the Apple Music track id (`appleId`), and puts the
+  album artwork on the card. Cards have no links or previews: listening happens
+  through the playlists. The curator alone sees an Apple Music link on matched cards
+  (to add the exact track) and a "no Apple match" note on unmatched ones.
+- **Repeat check** — the form warns when a song was already suggested: same Apple
+  Music track, or the same title and artist however it's spelled.
 - **Comments** — comment on each other's picks; same creator-only edit/delete rule.
 - **Monthly crates** — a pill strip filters suggestions by month, plus an "All" view;
   genre and recommender filters within a month.
@@ -71,12 +79,13 @@ With no backend configured (`APPS_SCRIPT_URL` empty in `src/config.js`), the app
 
 ## How data is stored
 
-Four tabs in the Google Sheet, which doubles as an admin UI (edit/delete rows directly):
+Five tabs in the Google Sheet, which doubles as an admin UI (edit/delete rows directly):
 
 | Tab       | Columns                                                     |
 | --------- | ----------------------------------------------------------- |
 | Users     | id, firstName, lastName, alias, createdAt                   |
-| Songs     | id, song, artist, genre, userId, notes, createdAt, inPlaylists, pushedAt |
+| Songs     | id, song, artist, genre, userId, notes, createdAt, inPlaylists, pushedAt, appleId, artworkUrl, matchStatus |
+| ChristmasSongs | same columns as Songs                                  |
 | Comments  | id, songId, userId, text, createdAt, loaf, firstTimer       |
 | Playlists | month, spotifyUrl, appleMusicUrl                            |
 

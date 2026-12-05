@@ -4,6 +4,7 @@
  * Bound to a Google Sheet with five tabs (created by setup()):
  *   Users:          id | firstName | lastName | alias | createdAt
  *   Songs:          id | song | artist | genre | userId | notes | createdAt | inPlaylists | pushedAt
+ *                   | appleId | artworkUrl | matchStatus
  *   ChristmasSongs: same columns as Songs (the holiday edition's suggestions)
  *   Comments:  id | songId | userId | text | createdAt | loaf | firstTimer
  *   Playlists: month | spotifyUrl | appleMusicUrl
@@ -29,6 +30,14 @@
  * rolling Active list shows songs for ACTIVE_DAYS from pushedAt. Blank on new
  * songs and on rows from before the column existed (so those are never on
  * Active); run backfillPushedAt() once to seed Active from recent songs.
+ *
+ * Songs.appleId / artworkUrl / matchStatus link a suggestion to the exact
+ * Apple Music track the suggester picked in the app (specs/002). appleId is the
+ * iTunes trackId (digits only), artworkUrl its artworkUrl100, and matchStatus
+ * 'matched' or 'unmatched' ("Can't find it", or the search was down). All three
+ * are blank on rows from before matching existed. addSong / editSong validate
+ * them (see matchFields); editSong leaves them alone when the request carries
+ * no matchStatus, so an older frontend's edit doesn't wipe a match.
  *
  * Songs, comments, and meatloafs reference their user by id, so renaming a
  * person (or changing their DJ alias) never orphans their rows. Sheets created
@@ -65,7 +74,10 @@ var MEATLOAFS_SHEET = 'Meatloafs';
 var PLAYLISTS_SHEET = 'Playlists';
 
 var USERS_HEADERS = ['id', 'firstName', 'lastName', 'alias', 'createdAt'];
-var SONGS_HEADERS = ['id', 'song', 'artist', 'genre', 'userId', 'notes', 'createdAt', 'inPlaylists', 'pushedAt'];
+var SONGS_HEADERS = [
+  'id', 'song', 'artist', 'genre', 'userId', 'notes', 'createdAt', 'inPlaylists', 'pushedAt',
+  'appleId', 'artworkUrl', 'matchStatus',
+];
 var COMMENTS_HEADERS = ['id', 'songId', 'userId', 'text', 'createdAt', 'loaf', 'firstTimer'];
 var PLAYLISTS_HEADERS = ['month', 'spotifyUrl', 'appleMusicUrl'];
 
@@ -77,8 +89,10 @@ var MAX_FIELD_LENGTH = 2000;
 // as text; re-run it after adding a tab or column.
 var TEXT_COLUMNS = {};
 TEXT_COLUMNS[USERS_SHEET] = ['firstName', 'lastName', 'alias'];
-TEXT_COLUMNS[SONGS_SHEET] = ['song', 'artist', 'genre', 'notes'];
-TEXT_COLUMNS[CHRISTMAS_SONGS_SHEET] = ['song', 'artist', 'genre', 'notes'];
+// appleId too: it's all digits, and as a number Sheets would drop it into
+// scientific notation or round it.
+TEXT_COLUMNS[SONGS_SHEET] = ['song', 'artist', 'genre', 'notes', 'appleId'];
+TEXT_COLUMNS[CHRISTMAS_SONGS_SHEET] = ['song', 'artist', 'genre', 'notes', 'appleId'];
 TEXT_COLUMNS[COMMENTS_SHEET] = ['text'];
 TEXT_COLUMNS[PLAYLISTS_SHEET] = ['month'];
 
@@ -262,8 +276,31 @@ function addSong(body) {
     inPlaylists: 'false',
     pushedAt: '',
   };
+  var match = matchFields(body);
+  record.appleId = match.appleId;
+  record.artworkUrl = match.artworkUrl;
+  record.matchStatus = match.matchStatus;
   appendRecord(sheetName, SONGS_HEADERS, record);
   return { song: record };
+}
+
+// The Apple Music match fields from a request, validated: anything malformed is
+// stored blank, and 'matched' without a valid appleId becomes 'unmatched'. A
+// request with no matchStatus (an older frontend) gives all blanks.
+function matchFields(body) {
+  var appleId = clean(body.appleId);
+  var artworkUrl = clean(body.artworkUrl);
+  var matchStatus = clean(body.matchStatus);
+  if (!/^\d+$/.test(appleId)) appleId = '';
+  if (artworkUrl.indexOf('https://') !== 0) artworkUrl = '';
+  if (matchStatus !== 'matched' && matchStatus !== 'unmatched') matchStatus = '';
+  if (matchStatus === 'matched' && !appleId) matchStatus = 'unmatched';
+  // Only a match carries an id and artwork.
+  if (matchStatus !== 'matched') {
+    appleId = '';
+    artworkUrl = '';
+  }
+  return { appleId: appleId, artworkUrl: artworkUrl, matchStatus: matchStatus };
 }
 
 function setInPlaylists(body) {
@@ -378,6 +415,12 @@ function editSong(body) {
   record.artist = clean(body.artist);
   record.genre = clean(body.genre);
   record.notes = clean(body.notes);
+  if (clean(body.matchStatus)) {
+    var match = matchFields(body);
+    record.appleId = match.appleId;
+    record.artworkUrl = match.artworkUrl;
+    record.matchStatus = match.matchStatus;
+  }
   writeRecord(found, SONGS_HEADERS, record);
   return { song: record };
 }
