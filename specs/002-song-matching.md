@@ -1,6 +1,6 @@
 # 002: Pick the exact song when suggesting
 
-**Status:** Built (frontend verified in mock mode); backend awaiting `setup()` + deploy
+**Status:** Done (backend deployed and live-tested Dec 5, 2026)
 **Depends on:** 001 (only for the `MOCK_KEY` / seed shape it leaves behind)
 
 ## Why
@@ -137,7 +137,7 @@ New Songs columns, appended after `pushedAt` (shared by ChristmasSongs):
   Apple Music link on matched cards and "no Apple match" on unmatched ones;
   non-admins see neither.
 - [x] The holiday page form behaves the same.
-- [ ] Backend: after `setup()`, a live add stores the three columns; junk values
+- [x] Backend: after `setup()`, a live add stores the three columns; junk values
   (`appleId: "abc"`) are stored blank.
 
 ## Rollout

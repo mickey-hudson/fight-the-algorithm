@@ -46,20 +46,20 @@ export default function SongCard({
 
   return (
     <li className="card song-card">
+      {/* Artwork top-left; title, artist and genre stacked beside it, each on its own
+          line so long names wrap within their column instead of around the chip. */}
       <div className="song-heading">
         {song.artworkUrl && <img src={song.artworkUrl} alt="" className="song-art" />}
         <div className="song-heading-text">
-          <div className="song-title-row">
-            <h2>{song.song}</h2>
-            {song.genre && <span className="genre-chip">{song.genre}</span>}
-          </div>
+          <h2>{song.song}</h2>
           <p className="song-artist">{song.artist}</p>
+          {song.genre && <span className="genre-chip">{song.genre}</span>}
         </div>
       </div>
       {song.notes && <p className="song-notes">“{song.notes}”</p>}
       <p className="song-meta">
         from <strong>{aliasOf(usersById, song.userId)}</strong> ·{' '}
-        {formatDate(song.createdAt)}
+        <span className="nowrap">{formatDate(song.createdAt)}</span>
         {showActiveTag && <ActiveTag song={song} />}
       </p>
 
@@ -83,31 +83,34 @@ export default function SongCard({
             />
           </>
         )}
-        {isAdmin && (
-          <button
-            className={added ? 'playlist-toggle added' : 'playlist-toggle'}
-            aria-pressed={added}
-            title="Track whether you've added this song to the Spotify / Apple Music playlists"
-            onClick={() => onSetInPlaylists(song.id, !added)}
-          >
-            {added ? '✓ In playlists' : 'Not in playlists'}
-          </button>
-        )}
-        {/* Admin only: Chuck opens the exact track to add it. Everyone else listens
+        {/* Admin only, kept together so the link stays beside the toggle when the
+            row wraps. Chuck opens the exact track to add it; everyone else listens
             through the playlists, so there's no song link or preview for them. */}
-        {isAdmin && matched && (
-          <a
-            className="apple-link"
-            href={appleMusicSongUrl(song.appleId)}
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Apple Music ↗
-          </a>
-        )}
-        {isAdmin && song.matchStatus === 'unmatched' && (
-          <span className="no-match-note" title="Add this one to the playlists by hand">
-            no Apple match
+        {isAdmin && (
+          <span className="admin-actions">
+            <button
+              className={added ? 'playlist-toggle added' : 'playlist-toggle'}
+              aria-pressed={added}
+              title="Track whether you've added this song to the Spotify / Apple Music playlists"
+              onClick={() => onSetInPlaylists(song.id, !added)}
+            >
+              {added ? '✓ In playlists' : 'Not in playlists'}
+            </button>
+            {matched && (
+              <a
+                className="apple-link"
+                href={appleMusicSongUrl(song.appleId)}
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                Apple Music ↗
+              </a>
+            )}
+            {song.matchStatus === 'unmatched' && (
+              <span className="no-match-note" title="Add this one to the playlists by hand">
+                no Apple match
+              </span>
+            )}
           </span>
         )}
       </div>
