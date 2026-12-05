@@ -113,6 +113,43 @@ the three headers to Songs and ChristmasSongs and formats `appleId` as plain tex
 then redeploy (**Manage deployments → Edit → New version**). Existing rows stay
 blank: no match, and no "no Apple match" note either.
 
+## Apple Music push (appleState, appleLibraryId)
+
+When the curator marks a song as added, the backend adds it to the Apple Music
+playlists for its month, `all` and `active`, through the music.apple.com web
+player's own (unofficial) API with the curator's token. The client is
+[`AppleMusic.gs`](./AppleMusic.gs), a second file in the same Apps Script project;
+the full design is in `specs/003-apple-music-push.md`.
+
+- **Playlists.appleLibraryId** is the Apple *library* playlist id (`p.xxxx`, not
+  the share link) for each row. The curator picks it in the app ("Edit … playlist
+  links" → Apple Music playlist). A month with none gets a new playlist named
+  "FTA Mon YYYY" the first time a song from it is pushed.
+- **Songs.appleState** is blank (not attempted), `pushed`, `manual` (no `appleId`:
+  add by hand), or `failed:<targets>:<reason>` (the playlists still missing it; the
+  card has a Retry link, and the daily job retries too).
+- **`rotateActive`** runs daily: it removes songs from the Apple Active playlist 30
+  days after `pushedAt`, leaves tracks the app doesn't know (hand adds) alone, then
+  retries failed pushes. Holiday songs never touch Apple.
+- **Script Properties** (Project Settings → Script Properties):
+  `APPLE_MUSIC_USER_TOKEN` is the curator's `media-user-token` cookie from
+  music.apple.com (DevTools → Application → Cookies), pasted by the curator.
+  Without it, all Apple work is skipped and marking works as before.
+  `APPLE_WEB_TOKEN` and `APPLE_STATUS` are written by the script.
+- When the token stops working, the curator sees "Apple Music connection expired"
+  in the app: paste a fresh cookie value into `APPLE_MUSIC_USER_TOKEN`.
+
+Adding this to an existing sheet:
+
+1. Add a script file named `AppleMusic` (**+ → Script**) and paste in `AppleMusic.gs`;
+   paste the updated `Code.gs`.
+2. Re-run `setup()` (adds the `appleState` and `appleLibraryId` headers).
+3. Run **`installTriggers`** once (creates the daily `rotateActive` trigger).
+   Approve the external-request and trigger permissions when asked.
+4. Redeploy (**Manage deployments → Edit → New version**).
+5. In the app, set the Apple Music playlist for `all`, `active` and the current
+   month.
+
 ## L.O.A.F. / First Timer comment badges
 
 Comments carry two badge columns, `loaf` ("Listener Obsessed, Absolute Fire") and
@@ -149,11 +186,11 @@ that user only, backed by the `setPlaylistLinks` action.
 
 The **Playlists** tab still works too, if you'd rather edit it by hand:
 
-| month   | spotifyUrl                       | appleMusicUrl                   |
-| ------- | -------------------------------- | ------------------------------- |
-| 2026-07 | https://open.spotify.com/…       | https://music.apple.com/…       |
-| all     | https://open.spotify.com/…       | https://music.apple.com/…       |
-| active  |                                  | https://music.apple.com/…       |
+| month   | spotifyUrl                       | appleMusicUrl                   | appleLibraryId |
+| ------- | -------------------------------- | ------------------------------- | -------------- |
+| 2026-07 | https://open.spotify.com/…       | https://music.apple.com/…       | p.xxxx         |
+| all     | https://open.spotify.com/…       | https://music.apple.com/…       | p.xxxx         |
+| active  |                                  | https://music.apple.com/…       | p.xxxx         |
 
 - `month` is `YYYY-MM`; the single `all` row is the master playlist of every song,
   and the single `active` row is the rolling Active playlist.

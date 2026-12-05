@@ -77,6 +77,20 @@ export async function setInPlaylists({ list, ...fields }) {
   return data.song
 }
 
+// Admin: push a song whose Apple Music add failed to the playlists still missing it.
+export async function retryApple({ list, ...fields }) {
+  if (isMockMode) return mockRetryApple(songsCollection(list), fields)
+  const data = await post({ action: 'retryApple', list, ...fields })
+  return data.song
+}
+
+// Admin: the Apple Music playlists the backend can write to, as [{ id, name }].
+export async function listApplePlaylists(fields) {
+  if (isMockMode) return mockListApplePlaylists()
+  const data = await post({ action: 'listApplePlaylists', ...fields })
+  return data.playlists
+}
+
 export async function setPlaylistLinks(fields) {
   if (isMockMode) return mockSetPlaylistLinks(fields)
   const data = await post({ action: 'setPlaylistLinks', ...fields })
@@ -101,7 +115,18 @@ export async function editUser(fields) {
 // v4: holiday edition (christmasSongs + christmas-YYYY playlist rows).
 // v5: pushedAt + the rolling Active list (seed songs dated relative to today).
 // v6: Apple Music matching (appleId / artworkUrl / matchStatus, specs/002).
-const MOCK_KEY = 'fta-mock-data-v6'
+// v7: Apple Music push (appleState, playlists' appleLibraryId, specs/003).
+const MOCK_KEY = 'fta-mock-data-v7'
+
+// The simulated Apple Music connection: localStorage['fta-mock-apple'] = 'ok'
+// (default) | 'fail' (pushes fail, e.g. a rate limit) | 'expired' (Chuck's token
+// is dead: pushes fail with 401 and the admin banner shows).
+const MOCK_APPLE_KEY = 'fta-mock-apple'
+
+function mockAppleMode() {
+  const mode = localStorage.getItem(MOCK_APPLE_KEY)
+  return mode === 'fail' || mode === 'expired' ? mode : 'ok'
+}
 
 // Seed dates relative to when the seed is first loaded, so the Active list
 // always has songs at the edges of its 30-day window.
@@ -181,6 +206,7 @@ const MOCK_SEED = {
       appleId: '1752214923',
       artworkUrl: 'https://is1-ssl.mzstatic.com/image/thumb/Music221/v4/a1/1c/ca/a11ccab6-7d4c-e041-d028-998bcebeb709/24UMGIM61704.rgb.jpg/100x100bb.jpg',
       matchStatus: 'matched',
+      appleState: 'pushed',
     },
     {
       id: 'seed-5',
@@ -195,6 +221,8 @@ const MOCK_SEED = {
       appleId: '893175788',
       artworkUrl: 'https://is1-ssl.mzstatic.com/image/thumb/Music116/v4/9d/0f/1c/9d0f1c2b-2fae-d8ac-3920-ce9ec5bc85b5/7982.jpg/100x100bb.jpg',
       matchStatus: 'matched',
+      // Made the month playlist but not the other two.
+      appleState: 'failed:all,active:HTTP 429',
     },
     {
       id: 'seed-6',
@@ -206,6 +234,8 @@ const MOCK_SEED = {
       createdAt: daysAgo(33),
       inPlaylists: 'true',
       pushedAt: daysAgo(31),
+      // Marked after specs/003 with no Apple match: Chuck adds it by hand.
+      appleState: 'manual',
     },
     {
       id: 'seed-7',
@@ -294,11 +324,13 @@ const MOCK_SEED = {
       month: 'all',
       spotifyUrl: 'https://open.spotify.com/playlist/master-demo',
       appleMusicUrl: 'https://music.apple.com/playlist/master-demo',
+      appleLibraryId: 'p.mockAll',
     },
     {
       month: 'active',
       spotifyUrl: '',
       appleMusicUrl: 'https://music.apple.com/playlist/active-demo',
+      appleLibraryId: 'p.mockActive',
     },
     {
       month: '2026-07',
@@ -334,7 +366,9 @@ function mockLoad() {
 
 async function mockFetchAll() {
   await new Promise((r) => setTimeout(r, 400))
-  return mockLoad()
+  const mode = mockAppleMode()
+  const state = { ok: 'ok', fail: 'error', expired: 'expired' }[mode]
+  return { ...mockLoad(), apple: { state, at: new Date().toISOString() } }
 }
 
 async function mockAdd(collection, fields) {
@@ -361,13 +395,56 @@ async function mockEdit(collection, { id, requester, ...fields }) {
 }
 
 // Mirrors setInPlaylists in apps-script/Code.gs: marking a song added stamps
-// pushedAt (unless it already has one); unmarking clears it.
+// pushedAt (unless it already has one) and pushes it to Apple Music (simulated,
+// see mockAppleMode); unmarking clears both. Holiday songs skip Apple.
 async function mockSetInPlaylists(collection, { inPlaylists, ...fields }) {
   const data = mockLoad()
   const song = data[collection].find((r) => r.id === fields.id)
   const added = inPlaylists === 'true'
   const pushedAt = added ? song?.pushedAt || new Date().toISOString() : ''
-  return mockEdit(collection, { ...fields, inPlaylists: added ? 'true' : 'false', pushedAt })
+  let appleState = ''
+  if (added && collection === 'songs') {
+    // A state already set means a repeat click: it's been handled.
+    appleState = song?.appleState || mockPushState(song, ['month', 'all', 'active'])
+    await new Promise((r) => setTimeout(r, 1200)) // pushes take a few seconds for real
+  }
+  return mockEdit(collection, {
+    ...fields,
+    inPlaylists: added ? 'true' : 'false',
+    pushedAt,
+    appleState,
+  })
+}
+
+// appleState after pushing a song to the given targets, as Code.gs's applePush sets it.
+function mockPushState(song, targets) {
+  if (!/^\d+$/.test(song?.appleId || '')) return 'manual'
+  const mode = mockAppleMode()
+  if (mode === 'ok') return 'pushed'
+  return `failed:${targets.join(',')}:${mode === 'expired' ? 'HTTP 401' : 'HTTP 500'}`
+}
+
+async function mockRetryApple(collection, { id }) {
+  const data = mockLoad()
+  const song = data[collection].find((r) => r.id === id)
+  if (!song) throw new Error('Song not found')
+  const match = /^failed:([a-z,]+):/.exec(song.appleState || '')
+  if (!match) return song
+  await new Promise((r) => setTimeout(r, 1200))
+  return mockEdit(collection, { id, appleState: mockPushState(song, match[1].split(',')) })
+}
+
+async function mockListApplePlaylists() {
+  await new Promise((r) => setTimeout(r, 600))
+  const mode = mockAppleMode()
+  if (mode === 'expired') throw new Error('Apple Music: HTTP 401')
+  if (mode === 'fail') throw new Error('Apple Music: HTTP 500')
+  return [
+    { id: 'p.mockActive', name: 'Fight the Algorithm' },
+    { id: 'p.mockAll', name: 'FTA - All of 2026' },
+    { id: 'p.mockJul', name: 'FTA: July 2026' },
+    { id: 'p.mockNow', name: 'FTA: This Month' },
+  ]
 }
 
 function mockAliasTaken(data, alias, excludeId) {
@@ -395,11 +472,17 @@ async function mockEditUser({ id, ...fields }) {
   return mockEdit('users', { id, ...fields })
 }
 
-async function mockSetPlaylistLinks({ month, requester, spotifyUrl, appleMusicUrl }) {
+async function mockSetPlaylistLinks({ month, requester, spotifyUrl, appleMusicUrl, appleLibraryId }) {
   await new Promise((r) => setTimeout(r, 400))
   const data = mockLoad()
-  const record = { month, spotifyUrl: spotifyUrl || '', appleMusicUrl: appleMusicUrl || '' }
   const idx = data.playlists.findIndex((p) => normalizeMonth(p.month) === month)
+  const record = {
+    month,
+    spotifyUrl: spotifyUrl || '',
+    appleMusicUrl: appleMusicUrl || '',
+    // Like the backend: a request without the field keeps the stored id.
+    appleLibraryId: appleLibraryId ?? data.playlists[idx]?.appleLibraryId ?? '',
+  }
   if (idx === -1) data.playlists.push(record)
   else data.playlists[idx] = record
   localStorage.setItem(MOCK_KEY, JSON.stringify(data))

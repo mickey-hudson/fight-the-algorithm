@@ -12,8 +12,10 @@ export default function SongCard({
   usersById,
   currentUserId,
   isAdmin,
+  pushesToApple = false,
   showActiveTag = false,
   onSetInPlaylists,
+  onRetryApple,
   onAddComment,
   onEditSong,
   onDeleteSong,
@@ -23,10 +25,26 @@ export default function SongCard({
 }) {
   const [showComments, setShowComments] = useState(false)
   const [editing, setEditing] = useState(false)
+  // Admin playlist actions: 'adding' | 'removing' | 'retrying' while a request runs
+  // (Apple Music pushes take a few seconds), and the last one's error.
+  const [busy, setBusy] = useState('')
+  const [actionError, setActionError] = useState('')
   const isOwner = song.userId === currentUserId
   const added = inPlaylists(song)
   // Matched to an Apple Music track (specs/002). Legacy rows have no matchStatus.
   const matched = song.matchStatus === 'matched' && /^\d+$/.test(song.appleId || '')
+
+  async function runAction(kind, action) {
+    setBusy(kind)
+    setActionError('')
+    try {
+      await action()
+    } catch (err) {
+      setActionError(err.message)
+    } finally {
+      setBusy('')
+    }
+  }
 
   if (editing) {
     return (
@@ -99,11 +117,31 @@ export default function SongCard({
             <button
               className={added ? 'playlist-toggle added' : 'playlist-toggle'}
               aria-pressed={added}
-              title="Track whether you've added this song to the Spotify / Apple Music playlists"
-              onClick={() => onSetInPlaylists(song.id, !added)}
+              disabled={!!busy}
+              title={
+                !pushesToApple
+                  ? "Track whether you've added this song to the Spotify / Apple Music playlists"
+                  : added
+                    ? 'Take it back off (removes it from the Apple Music playlists; Spotify is by hand)'
+                    : 'Adds it to the Apple Music playlists; Spotify is still by hand'
+              }
+              onClick={() =>
+                runAction(added ? 'removing' : 'adding', () => onSetInPlaylists(song.id, !added))
+              }
             >
-              {added ? '✓ In playlists' : 'Not in playlists'}
+              {busy === 'adding'
+                ? 'Adding…'
+                : busy === 'removing'
+                  ? 'Removing…'
+                  : added
+                    ? '✓ In playlists'
+                    : 'Add to playlists'}
             </button>
+            <AppleState
+              state={song.appleState}
+              retrying={busy === 'retrying'}
+              onRetry={() => runAction('retrying', () => onRetryApple(song.id))}
+            />
             {matched && (
               <a
                 className="apple-link"
@@ -114,11 +152,12 @@ export default function SongCard({
                 Apple Music ↗
               </a>
             )}
-            {song.matchStatus === 'unmatched' && (
+            {song.matchStatus === 'unmatched' && song.appleState !== 'manual' && (
               <span className="no-match-note" title="Add this one to the playlists by hand">
                 no Apple match
               </span>
             )}
+            {actionError && <span className="apple-state warn">Couldn’t save: {actionError}</span>}
           </span>
         )}
       </div>
@@ -135,6 +174,22 @@ export default function SongCard({
         />
       )}
     </li>
+  )
+}
+
+// The Apple Music push outcome (specs/003), admin only. Blank shows nothing.
+function AppleState({ state, retrying, onRetry }) {
+  if (state === 'pushed') return <span className="apple-state ok">✓ Apple</span>
+  if (state === 'manual') return <span className="apple-state">Add to Apple by hand (no match)</span>
+  const failed = /^failed:[^:]*:(.*)$/.exec(state || '')
+  if (!failed) return null
+  return (
+    <span className="apple-state warn" title={failed[1]}>
+      ⚠ Apple add failed{' '}
+      <button className="link-button" disabled={retrying} onClick={onRetry}>
+        {retrying ? 'Retrying…' : 'Retry'}
+      </button>
+    </span>
   )
 }
 

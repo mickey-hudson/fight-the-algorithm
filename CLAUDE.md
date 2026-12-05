@@ -37,7 +37,8 @@ npm run build    # the only automated check: it must build
 | `src/editions.js` | Everything that differs between the main and holiday pages; components read from the edition instead of branching |
 | `src/months.js` | Crates (month / year keys), the Active window, holiday season dates |
 | `src/components/` | `SongList` (pills, filters, list), `SongCard`, `SongForm`, `CommentSection`, `LoafLog`, playlist links |
-| `apps-script/Code.gs` | The whole backend. `apps-script/README.md` covers setup and one-off migrations |
+| `apps-script/Code.gs` | The backend. `apps-script/README.md` covers setup and one-off migrations |
+| `apps-script/AppleMusic.gs` | The Apple Music web-player client used by `Code.gs` (spec 003); same Apps Script project |
 | `specs/` | Specs to implement against (see below) |
 | `legacy-data/`, `scripts/` | One-time CSV import of the pre-app history |
 

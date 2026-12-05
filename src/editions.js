@@ -21,6 +21,8 @@ export const EDITIONS = {
     title: 'Fight the Algorithm',
     tagline: 'Songs from friends, not the feed.',
     hasActive: true,
+    // Marking a song added pushes it to the Apple Music playlists (specs/003).
+    pushesToApple: true,
     crateKey: monthKey,
     crateLabel: (crate) => (crate === ACTIVE ? 'Active' : monthLabel(crate)),
     // Always show the current month, even before anyone has suggested anything.
@@ -47,6 +49,7 @@ export const EDITIONS = {
     list: 'christmas', // backend: the ChristmasSongs tab
     songsKey: 'christmasSongs',
     hasActive: false,
+    pushesToApple: false,
     title: 'Fight the Algorithm: Holiday Edition',
     tagline: 'Songs from friends, not the mall speakers.',
     crateKey: (value) => {
