@@ -989,3 +989,27 @@ body.theme-holiday #root {
 .no-match-note {
   font-style: italic;
 }
+
+/* Apple Music push outcome on admin cards (specs/003). */
+.apple-state {
+  font-size: 0.8rem;
+  color: var(--text-muted);
+}
+
+.apple-state.ok {
+  color: var(--accent);
+}
+
+.apple-state.warn {
+  color: var(--error);
+}
+
+.apple-state .link-button {
+  font-size: inherit;
+  color: var(--accent);
+}
+
+.playlist-toggle:disabled {
+  opacity: 0.7;
+  cursor: progress;
+}

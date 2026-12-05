@@ -46,6 +46,11 @@ shares song recommendations and comments on each other's picks.
   Spotify / Apple Music playlist ("All" shows the master playlist, "Active" the
   rolling one). Links live in the
   hand-maintained **Playlists** sheet tab; months without a row simply show no links.
+- **Apple Music push** — when the curator clicks "Add to playlists", the backend adds
+  the song to that month's, the master and the Active Apple Music playlists itself,
+  and a daily job takes it off Active after 30 days (`specs/003`, via the Apple Music
+  web player's unofficial API and the curator's own token). If Apple fails, the song
+  is still marked and its card says to retry or add it by hand. Spotify stays manual.
 
 - **Holiday edition** — a separate red-and-green winter page at `/holiday/` for
   Christmas suggestions, stored in their own **ChristmasSongs** sheet tab with a
@@ -84,10 +89,10 @@ Five tabs in the Google Sheet, which doubles as an admin UI (edit/delete rows di
 | Tab       | Columns                                                     |
 | --------- | ----------------------------------------------------------- |
 | Users     | id, firstName, lastName, alias, createdAt                   |
-| Songs     | id, song, artist, genre, userId, notes, createdAt, inPlaylists, pushedAt, appleId, artworkUrl, matchStatus |
+| Songs     | id, song, artist, genre, userId, notes, createdAt, inPlaylists, pushedAt, appleId, artworkUrl, matchStatus, appleState |
 | ChristmasSongs | same columns as Songs                                  |
 | Comments  | id, songId, userId, text, createdAt, loaf, firstTimer       |
-| Playlists | month, spotifyUrl, appleMusicUrl                            |
+| Playlists | month, spotifyUrl, appleMusicUrl, appleLibraryId            |
 
 A **Meatloafs** tab (id, songId, userId, createdAt) may remain from the retired
 per-song vote feature; the app no longer reads or writes it, but the rows are kept

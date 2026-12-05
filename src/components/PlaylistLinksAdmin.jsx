@@ -4,13 +4,23 @@ import { normalizeMonth } from '../months'
 // Admin-only control (see App's isAdmin) for setting the Spotify / Apple Music
 // links for the selected crate's playlist (a month, the master playlist, or a
 // christmas-YYYY holiday playlist), replacing the need to edit the Playlists
-// sheet by hand.
-export default function PlaylistLinksAdmin({ playlists, playlistKey, label, onSave }) {
+// sheet by hand. With loadApplePlaylists (main page only, specs/003) it also picks
+// the Apple Music library playlist the backend pushes songs to (appleLibraryId).
+export default function PlaylistLinksAdmin({
+  playlists,
+  playlistKey,
+  label,
+  onSave,
+  loadApplePlaylists,
+}) {
   const entry = playlists.find((p) => normalizeMonth(p.month) === playlistKey)
   const [editing, setEditing] = useState(false)
   const [fields, setFields] = useState(() => draftFrom(entry))
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState('')
+  // Chuck's writable Apple playlists, fetched each time the form opens.
+  const [applePlaylists, setApplePlaylists] = useState(null)
+  const [appleError, setAppleError] = useState('')
 
   // Switching crates should always start from that playlist's saved links, not
   // whatever was left over in the form.
@@ -19,6 +29,19 @@ export default function PlaylistLinksAdmin({ playlists, playlistKey, label, onSa
     setEditing(false)
     setError('')
   }, [playlistKey]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  useEffect(() => {
+    if (!editing || !loadApplePlaylists) return
+    let cancelled = false
+    setApplePlaylists(null)
+    setAppleError('')
+    loadApplePlaylists()
+      .then((list) => !cancelled && setApplePlaylists(list))
+      .catch((err) => !cancelled && setAppleError(err.message))
+    return () => {
+      cancelled = true
+    }
+  }, [editing, loadApplePlaylists])
 
   function set(key) {
     return (e) => setFields((prev) => ({ ...prev, [key]: e.target.value }))
@@ -32,6 +55,8 @@ export default function PlaylistLinksAdmin({ playlists, playlistKey, label, onSa
       await onSave(playlistKey, {
         spotifyUrl: fields.spotifyUrl.trim(),
         appleMusicUrl: fields.appleMusicUrl.trim(),
+        // Without the picker, leave the field out so the backend keeps the stored id.
+        ...(loadApplePlaylists ? { appleLibraryId: fields.appleLibraryId } : {}),
       })
       setEditing(false)
     } catch (err) {
@@ -73,6 +98,35 @@ export default function PlaylistLinksAdmin({ playlists, playlistKey, label, onSa
         placeholder="https://music.apple.com/playlist/…"
       />
 
+      {loadApplePlaylists && (
+        <>
+          <label htmlFor="appleLibraryId">Apple Music playlist (songs are added here)</label>
+          <select
+            id="appleLibraryId"
+            value={fields.appleLibraryId}
+            onChange={set('appleLibraryId')}
+            disabled={!applePlaylists && !appleError}
+          >
+            <option value="">
+              {applePlaylists || appleError ? 'None' : 'Loading your playlists…'}
+            </option>
+            {/* Keep the saved choice selectable even if the list is missing it or failed. */}
+            {fields.appleLibraryId &&
+              !applePlaylists?.some((p) => p.id === fields.appleLibraryId) && (
+                <option value={fields.appleLibraryId}>Current ({fields.appleLibraryId})</option>
+              )}
+            {(applePlaylists || []).map((p) => (
+              <option key={p.id} value={p.id}>
+                {p.name}
+              </option>
+            ))}
+          </select>
+          {appleError && (
+            <p className="status error">Couldn’t load Apple Music playlists: {appleError}</p>
+          )}
+        </>
+      )}
+
       {error && <p className="status error">Couldn’t save: {error}</p>}
       <div className="form-actions">
         <button className="primary" type="submit" disabled={submitting}>
@@ -90,5 +144,6 @@ function draftFrom(entry) {
   return {
     spotifyUrl: entry?.spotifyUrl || '',
     appleMusicUrl: entry?.appleMusicUrl || '',
+    appleLibraryId: entry?.appleLibraryId || '',
   }
 }

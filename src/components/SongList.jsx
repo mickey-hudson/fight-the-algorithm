@@ -18,7 +18,9 @@ export default function SongList({
   currentUserId,
   isAdmin,
   onSetInPlaylists,
+  onRetryApple,
   onSetPlaylistLinks,
+  loadApplePlaylists,
   onAddComment,
   onEditSong,
   onDeleteSong,
@@ -106,6 +108,7 @@ export default function SongList({
           playlistKey={playlistKey}
           label={playlistLabel}
           onSave={onSetPlaylistLinks}
+          loadApplePlaylists={loadApplePlaylists}
         />
       )}
 
@@ -191,8 +194,10 @@ export default function SongList({
                 usersById={usersById}
                 currentUserId={currentUserId}
                 isAdmin={isAdmin}
+                pushesToApple={!!edition.pushesToApple}
                 showActiveTag={onActive}
                 onSetInPlaylists={onSetInPlaylists}
+                onRetryApple={onRetryApple}
                 onAddComment={onAddComment}
                 onEditSong={onEditSong}
                 onDeleteSong={onDeleteSong}

@@ -8,6 +8,8 @@ import {
   editComment,
   deleteComment,
   setInPlaylists,
+  retryApple,
+  listApplePlaylists,
   setPlaylistLinks,
   addUser,
   editUser,
@@ -38,6 +40,9 @@ export default function App({ edition }) {
   const [songs, setSongs] = useState([])
   const [comments, setComments] = useState([])
   const [playlists, setPlaylists] = useState([])
+  // The backend's last Apple Music call: { state: ok | expired | error, at }, or
+  // absent when Apple isn't set up (specs/003).
+  const [apple, setApple] = useState(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [showForm, setShowForm] = useState(false)
@@ -61,6 +66,7 @@ export default function App({ edition }) {
         }
         setComments(data.comments)
         setPlaylists(data.playlists || [])
+        setApple(data.apple || null)
       })
       .catch((err) => setError(err.message))
       .finally(() => setLoading(false))
@@ -160,6 +166,16 @@ export default function App({ edition }) {
     setSongs((prev) => prev.map((s) => (s.id === songId ? updated : s)))
   }
 
+  async function handleRetryApple(songId) {
+    const updated = await retryApple({ id: songId, requester: userId, list: edition.list })
+    setSongs((prev) => prev.map((s) => (s.id === songId ? updated : s)))
+  }
+
+  const loadApplePlaylists = useCallback(
+    () => listApplePlaylists({ requester: userId }),
+    [userId]
+  )
+
   async function handleSetPlaylistLinks(month, fields) {
     const updated = await setPlaylistLinks({ month, requester: userId, ...fields })
     setPlaylists((prev) => {
@@ -235,6 +251,13 @@ export default function App({ edition }) {
         </p>
       )}
 
+      {isAdmin && edition.pushesToApple && apple?.state === 'expired' && (
+        <p className="status error apple-expired">
+          Apple Music connection expired. Paste a fresh token in Script Properties (see
+          specs/003).
+        </p>
+      )}
+
       {editingProfile && (
         <ProfileForm
           initial={currentUser}
@@ -278,7 +301,9 @@ export default function App({ edition }) {
           currentUserId={userId}
           isAdmin={isAdmin}
           onSetInPlaylists={handleSetInPlaylists}
+          onRetryApple={handleRetryApple}
           onSetPlaylistLinks={handleSetPlaylistLinks}
+          loadApplePlaylists={edition.pushesToApple ? loadApplePlaylists : null}
           onAddComment={handleAddComment}
           onEditSong={handleEditSong}
           onDeleteSong={handleDeleteSong}

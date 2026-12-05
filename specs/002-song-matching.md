@@ -103,6 +103,11 @@ New Songs columns, appended after `pushedAt` (shared by ChristmasSongs):
 
 ## Resolved decisions
 
+- **Backfill (decided Dec 5, 2026, as the pre-step for spec 003):** songs from Nov
+  and Dec 2026 plus everything on Active get an `appleId`, taken first from the
+  track Chuck put on the FTA Apple playlists, then from an exact-title-and-artist
+  iTunes hit. Ambiguous songs and songs with no match are reported, not guessed. See
+  spec 003, "Pre-step".
 - Use the iTunes Search API, called from the browser with no proxy.
 - The user's pick is authoritative. We never auto-pick the top result for them.
 - Unmatched songs are allowed. Matching never blocks a suggestion.
@@ -112,10 +117,6 @@ New Songs columns, appended after `pushedAt` (shared by ChristmasSongs):
 
 ## Open questions (none block the build)
 
-- **Backfill existing songs?** A one-off `matchRecentSongs()` in Apps Script could look
-  up songs currently on Active and store an `appleId` only when the top iTunes hit's
-  normalized title *and* artist match exactly. That would let spec 003's rotation
-  manage them too. Default: skip it; those few songs roll off Active by hand.
 - **Storefront:** search and the admin link use `country=us` / `/us/`. Fine unless someone
   in the group is outside the US.
 

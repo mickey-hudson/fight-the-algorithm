@@ -1,6 +1,6 @@
 # 003: Apple Music auto-push and Active rotation
 
-**Status:** Ready (build after 002)
+**Status:** Implemented (rollout pending)
 **Depends on:** 001 (`pushedAt`, the Active crate), 002 (`appleId` on songs)
 
 ## Why
@@ -18,6 +18,27 @@ talks to its own backend, `amp-api.music.apple.com`. That backend accepts Apple'
 `auth.py`).
 
 **Spotify stays manual** (its API needs the app owner to have Premium).
+
+## Pre-step: backfill `appleId` (Dec 5, 2026)
+
+Songs from before spec 002 have no `appleId`, so this spec could neither push nor rotate
+them. `apps-script/AppleMusicTest.gs` (throwaway, same Apps Script project) fills them
+in from Chuck's playlists before the build:
+
+- `readFtaPlaylists()` (read-only) resolves the Playlists tab's `2026-11`, `2026-12`,
+  `all` and `active` rows to Apple library playlists, by the `pl.u-…` id in the share
+  link (`attributes.playParams.globalId`), falling back to an exact name. The Active
+  playlist is named **"Fight the Algorithm"**. It logs each playlist's `p.xxxx` id
+  (the future `appleLibraryId`) and its tracks.
+- `backfillAppleIdsDryRun()` / `backfillAppleIds()`: for Songs rows with a blank
+  `appleId` that were created in Nov/Dec 2026, are on Active, or match a track on the
+  month/Active playlists: (1) the `catalogId` of a matching track on those playlists
+  (or, for a typo, the one track on the song's own month playlist with the same title
+  ignoring spaces); else (2) an exact title + artist iTunes Search hit (only for
+  legacy rows with blank `matchStatus`); else reported. Writes `appleId`,
+  `artworkUrl`, `matchStatus = matched`. Never overwrites an `appleId`; safe to re-run.
+- Ran Dec 5, 2026: 25 songs got an `appleId` (15 from the playlists, 2 by the typo
+  fallback, 8 from iTunes). The throwaway script was then deleted (never committed).
 
 ## Behaviour
 
@@ -105,8 +126,11 @@ Content-Type: application/json           (on POST)
 
 ## Backend
 
-New file **`apps-script/AppleMusic.gs`** (same Apps Script project), the client:
-- `amp(method, path, payload)`: sets the headers, `muteHttpExceptions`, handles the 401 retry,
+New file **`apps-script/AppleMusic.gs`** (same Apps Script project), the client.
+*As built,* every name carries an `apple` prefix (`appleRequest`, `appleAddTrack`,
+`appleRemoveTrack`, …): all files in an Apps Script project share one global scope, and
+`Code.gs` already has an `addSong`.
+- `amp(method, path, payload)` (built as `appleRequest`): sets the headers, `muteHttpExceptions`, handles the 401 retry,
   updates `APPLE_STATUS`, and returns `{ok, code, json, reason}`. **Never throws** into
   request handlers; wrap every `UrlFetchApp` call.
 - `appleWebToken()`: the cache and fetch logic above.
@@ -124,17 +148,24 @@ New file **`apps-script/AppleMusic.gs`** (same Apps Script project), the client:
     the row (creating the row if needed, with blank URLs), and use the post-create retry;
   - add to each target, collecting failures, and set `appleState`.
   - Hold `LockService.getScriptLock()` (wait up to 30 s) around Apple work, so double
-    clicks don't add twice.
+    clicks don't add twice. *As built:* the Apple actions (`setInPlaylists`,
+    `retryApple`, `listApplePlaylists`) skip `doPost`'s request-wide script lock. They
+    hold the script lock only around their own sheet reads and writes, and serialize
+    Apple work on the **document lock** (30 s, then `failed:…:Busy`). Otherwise a
+    push lasting several seconds would block every other request, and a new month's
+    playlist retries for up to 25 s.
   - The response is `{ song }` as today; the song carries `appleState`.
 - `setInPlaylists`, `false`: if `appleState` is `pushed` or `failed:…`, call `removeSong` on each
   target that has an `appleLibraryId` (best effort, failures ignored), then clear
-  `pushedAt` and `appleState`.
+  `pushedAt` and `appleState`. *As built:* `inPlaylists` / `pushedAt` are written first,
+  and `appleState` is cleared once the removals are done.
 - **`retryApple`** (admin, `{id, requester, list}`): for a song in `failed:` state,
   push to the listed targets only. Returns `{ song }`.
 - **`listApplePlaylists`** (admin, `{requester}`): `{ playlists: [{id, name}] }`, from
   `canEdit` playlists only. Returns `{ error }` if there's no token or the call fails.
 - `setPlaylistLinks` also accepts and stores `appleLibraryId` (it must look like `p.` +
-  `[A-Za-z0-9]+`, or blank).
+  `[A-Za-z0-9]+`, or blank). A request without the field (an older frontend) keeps the
+  stored id.
 - `doGet` adds `apple: { state, at }` from `APPLE_STATUS` (no request to Apple; omit if
   there's no token). There's nothing secret in it.
 - **`rotateActive()`**: a daily time-driven trigger, installed once from the editor
@@ -191,6 +222,10 @@ New file **`apps-script/AppleMusic.gs`** (same Apps Script project), the client:
 - Chuck pastes his token into Script Properties himself.
 - Chuck can point the app at his existing playlists (the picker); new ones are only
   created for months with no `appleLibraryId`.
+- **Month target = the song's `createdAt` month** (the app's rule). Before automation,
+  Chuck sometimes filed end-of-month suggestions on the next month's playlist (Oct 28–29
+  songs on "FTA: November 2026"); those past outliers are left as they are (decided
+  Dec 5, 2026).
 
 ## Open questions (none block the build)
 
@@ -223,12 +258,19 @@ scratch playlists):
 
 **Mock mode (`/verify`):** the ok / fail / expired states render correctly on cards, the
 banner and the playlist picker.
+- [x] Checked Dec 5, 2026: seeded pushed / failed / manual cards; Retry → pushed; with
+  `expired`, the banner shows, marking a matched song gives "⚠ Apple add failed" (tooltip
+  HTTP 401), and the picker shows its load error but the form still saves; with `ok`,
+  the picker lists playlists and saves `appleLibraryId`; an unmatched song gives
+  `manual`; buttons show Adding… / Removing… / Retrying…; non-admins see none of it;
+  the holiday page has no picker and its songs get no `appleState`.
 
 ## Rollout
 
-1. Chuck's `canEdit` check (above).
+1. Chuck's `canEdit` check (above). **Done** Dec 5, 2026: FTA: November 2026, FTA:
+   December 2026, FTA - All of 2026 and Fight the Algorithm are all `canEdit=true`.
 2. Paste `Code.gs` + `AppleMusic.gs`, re-run `setup()`, run `installTriggers()`, deploy
-   a new version. Approve the external-request permission when asked.
+   a new version. Approve the external-request permission when asked. **Done** Dec 5, 2026.
 3. Chuck pastes `APPLE_MUSIC_USER_TOKEN` and picks his Apple playlists for `all`,
    `active` and the current month in the app.
 4. Merge the PR.
