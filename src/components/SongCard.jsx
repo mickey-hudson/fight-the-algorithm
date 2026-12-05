@@ -12,7 +12,7 @@ export default function SongCard({
   usersById,
   currentUserId,
   isAdmin,
-  pushesToApple = false,
+  appleTargetsLabel = '',
   showActiveTag = false,
   onSetInPlaylists,
   onRetryApple,
@@ -119,11 +119,11 @@ export default function SongCard({
               aria-pressed={added}
               disabled={!!busy}
               title={
-                !pushesToApple
+                !appleTargetsLabel
                   ? "Track whether you've added this song to the Spotify / Apple Music playlists"
                   : added
-                    ? 'Take it back off (removes it from the Apple Music playlists; Spotify is by hand)'
-                    : 'Adds it to the Apple Music playlists; Spotify is still by hand'
+                    ? `Take it back off (removes it from ${appleTargetsLabel}; Spotify is by hand)`
+                    : `Adds it to ${appleTargetsLabel}; Spotify is still by hand`
               }
               onClick={() =>
                 runAction(added ? 'removing' : 'adding', () => onSetInPlaylists(song.id, !added))

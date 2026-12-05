@@ -17,7 +17,7 @@ description: How to run and verify fight-the-algorithm changes in a real browser
 
 - Use the claude-in-chrome tools against the localhost URL.
 - Skip the identity gate and reset to seed data in one shot:
-  `localStorage.removeItem('fta-mock-data-v7'); localStorage.setItem('fta-user-id','seed-u1'); location.reload()`
+  `localStorage.removeItem('fta-mock-data-v8'); localStorage.setItem('fta-user-id','seed-u1'); location.reload()`
   (seed-u1 = Sam aka DJ Samwise, who is also an admin in mock mode — see
   `ADMIN_USER_IDS` in `src/config.js` — so the playlist toggle shows; use seed-u2
   to see a non-admin. Or clear `fta-user-id` to exercise the picker.)
@@ -37,19 +37,20 @@ description: How to run and verify fight-the-algorithm changes in a real browser
   = `ok` (default) | `fail` | `expired` decides what "Add to playlists" and Retry
   produce, the admin banner (expired) and the playlist picker in "Edit … playlist
   links" (fails to load unless ok). Seeded states: Espresso `pushed`, Archangel
-  `failed:all,active:HTTP 429`, Maps `manual`; the `all` / `active` playlist rows have
-  an `appleLibraryId`.
+  `failed:all,active:HTTP 429`, Maps `manual`, Christmas Wrapping `pushed`; the `all`,
+  `active` and `christmas-2025` playlist rows have an `appleLibraryId`. Holiday songs
+  push to the `holiday` target only.
 - Holiday submissions (and the main-page link) only show from the day after
   Thanksgiving through Dec 31. To test them at another time, run
   this before the app script loads (or stub `isHolidaySeason` in `src/months.js`
   temporarily): override `Date` so it falls in that window.
-- To test volume behavior, write a custom `fta-mock-data-v7` blob to localStorage
+- To test volume behavior, write a custom `fta-mock-data-v8` blob to localStorage
   and reload (shape: `{ users, songs, christmasSongs, comments, playlists }`; comments carry
   boolean `loaf` / `firstTimer` badge flags — see `MOCK_SEED`).
 
 ## Cleanup
 
-- `localStorage.removeItem('fta-mock-data-v7'); localStorage.removeItem('fta-mock-apple'); localStorage.removeItem('fta-user-id')`
+- `localStorage.removeItem('fta-mock-data-v8'); localStorage.removeItem('fta-mock-apple'); localStorage.removeItem('fta-user-id')`
 - Kill the vite process, restore `src/config.js`, confirm with `git status` that
   only intended files are dirty.
 

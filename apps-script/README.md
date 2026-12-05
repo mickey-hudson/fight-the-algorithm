@@ -130,7 +130,10 @@ the full design is in `specs/003-apple-music-push.md`.
   card has a Retry link, and the daily job retries too).
 - **`rotateActive`** runs daily: it removes songs from the Apple Active playlist 30
   days after `pushedAt`, leaves tracks the app doesn't know (hand adds) alone, then
-  retries failed pushes. Holiday songs never touch Apple.
+  retries failed pushes.
+- **Holiday songs** (ChristmasSongs) go only on their year's `christmas-YYYY`
+  playlist (`appleState` target `holiday`), never a month, `all` or `active`. That
+  playlist is never created automatically: pick it on the holiday page.
 - **Script Properties** (Project Settings → Script Properties):
   `APPLE_MUSIC_USER_TOKEN` is the curator's `media-user-token` cookie from
   music.apple.com (DevTools → Application → Cookies), pasted by the curator.
