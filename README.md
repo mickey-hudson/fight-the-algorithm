@@ -51,6 +51,7 @@ shares song recommendations and comments on each other's picks.
   and a daily job takes it off Active after 30 days (`specs/003`, via the Apple Music
   web player's unofficial API and the curator's own token). If Apple fails, the song
   is still marked and its card says to retry or add it by hand. Spotify stays manual.
+  Holiday songs go on that year's holiday playlist only.
 
 - **Holiday edition** — a separate red-and-green winter page at `/holiday/` for
   Christmas suggestions, stored in their own **ChristmasSongs** sheet tab with a

@@ -194,7 +194,7 @@ export default function SongList({
                 usersById={usersById}
                 currentUserId={currentUserId}
                 isAdmin={isAdmin}
-                pushesToApple={!!edition.pushesToApple}
+                appleTargetsLabel={edition.pushesToApple ? edition.appleTargetsLabel : ''}
                 showActiveTag={onActive}
                 onSetInPlaylists={onSetInPlaylists}
                 onRetryApple={onRetryApple}

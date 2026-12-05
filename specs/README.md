@@ -22,4 +22,4 @@ to check it, and what's still undecided. Claude builds against these (see
 |---|---|---|
 | [001 Active list](001-active-list.md) | Implemented (rollout pending) | Rolling 30-day **Active** crate driven by `pushedAt` |
 | [002 Song matching](002-song-matching.md) | Done | Pick the exact song from the iTunes Search API when suggesting, store its Apple catalog ID |
-| [003 Apple Music push](003-apple-music-push.md) | Implemented (rollout pending) | Free, unofficial Apple Music web-player API: add songs to the playlists and rotate Active automatically |
+| [003 Apple Music push](003-apple-music-push.md) | Done (main); holiday push rollout pending | Free, unofficial Apple Music web-player API: add songs to the playlists and rotate Active automatically |

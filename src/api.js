@@ -116,7 +116,8 @@ export async function editUser(fields) {
 // v5: pushedAt + the rolling Active list (seed songs dated relative to today).
 // v6: Apple Music matching (appleId / artworkUrl / matchStatus, specs/002).
 // v7: Apple Music push (appleState, playlists' appleLibraryId, specs/003).
-const MOCK_KEY = 'fta-mock-data-v7'
+// v8: holiday songs push to their christmas-YYYY playlist too.
+const MOCK_KEY = 'fta-mock-data-v8'
 
 // The simulated Apple Music connection: localStorage['fta-mock-apple'] = 'ok'
 // (default) | 'fail' (pushes fail, e.g. a rate limit) | 'expired' (Chuck's token
@@ -274,6 +275,7 @@ const MOCK_SEED = {
       notes: 'The only Christmas song about running out of cranberry sauce.',
       createdAt: '2025-12-03T12:00:00.000Z',
       inPlaylists: 'true',
+      appleState: 'pushed',
       appleId: '793046501',
       artworkUrl: 'https://is1-ssl.mzstatic.com/image/thumb/Music124/v4/d5/f5/95/d5f59504-af8b-2d14-cec3-57f538674fe4/888608005777.jpg/100x100bb.jpg',
       matchStatus: 'matched',
@@ -341,6 +343,7 @@ const MOCK_SEED = {
       month: 'christmas-2025',
       spotifyUrl: 'https://open.spotify.com/playlist/christmas-2025-demo',
       appleMusicUrl: 'https://music.apple.com/playlist/christmas-2025-demo',
+      appleLibraryId: 'p.mockHoliday2025',
     },
   ],
 }
@@ -396,16 +399,18 @@ async function mockEdit(collection, { id, requester, ...fields }) {
 
 // Mirrors setInPlaylists in apps-script/Code.gs: marking a song added stamps
 // pushedAt (unless it already has one) and pushes it to Apple Music (simulated,
-// see mockAppleMode); unmarking clears both. Holiday songs skip Apple.
+// see mockAppleMode); unmarking clears both. Holiday songs go to their holiday
+// playlist only.
 async function mockSetInPlaylists(collection, { inPlaylists, ...fields }) {
   const data = mockLoad()
   const song = data[collection].find((r) => r.id === fields.id)
   const added = inPlaylists === 'true'
   const pushedAt = added ? song?.pushedAt || new Date().toISOString() : ''
   let appleState = ''
-  if (added && collection === 'songs') {
+  if (added) {
+    const targets = collection === 'christmasSongs' ? ['holiday'] : ['month', 'all', 'active']
     // A state already set means a repeat click: it's been handled.
-    appleState = song?.appleState || mockPushState(song, ['month', 'all', 'active'])
+    appleState = song?.appleState || mockPushState(song, targets)
     await new Promise((r) => setTimeout(r, 1200)) // pushes take a few seconds for real
   }
   return mockEdit(collection, {
@@ -444,6 +449,8 @@ async function mockListApplePlaylists() {
     { id: 'p.mockAll', name: 'FTA - All of 2026' },
     { id: 'p.mockJul', name: 'FTA: July 2026' },
     { id: 'p.mockNow', name: 'FTA: This Month' },
+    { id: 'p.mockHoliday2025', name: 'FTA 2025 Holidays' },
+    { id: 'p.mockHoliday2026', name: 'FTA 2026 Holidays' },
   ]
 }
 

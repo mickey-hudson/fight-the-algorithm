@@ -1,6 +1,6 @@
 # 003: Apple Music auto-push and Active rotation
 
-**Status:** Implemented (rollout pending)
+**Status:** Done for the main page (live Dec 5, 2026); holiday push implemented (rollout pending)
 **Depends on:** 001 (`pushedAt`, the Active crate), 002 (`appleId` on songs)
 
 ## Why
@@ -48,6 +48,13 @@ in from Chuck's playlists before the build:
 | Chuck clicks **"Add to playlists"** | Backend adds the song to the **month**, **All** and **Active** playlists | Chuck adds it by hand | `inPlaylists = true`, `pushedAt` = now, `appleState` records the result |
 | Chuck clicks "✓ In playlists" to undo | Backend removes it from all three (best effort) | Chuck removes it by hand | `pushedAt` and `appleState` cleared |
 | 30 days after `pushedAt` | Daily `rotateActive()` removes it from **Active**; it stays on month and All | Chuck prunes by hand, if he keeps a Spotify Active | Drops off Active |
+
+**Holiday songs** (`/holiday/`, the ChristmasSongs tab; added Dec 5, 2026) work the same
+way with a single target: the **`christmas-YYYY`** playlist of the song's `createdAt` year
+(script timezone). They never go on a month, All or Active playlist, and never rotate.
+Unmarking removes them from that playlist. In `appleState` the target is called
+`holiday` (e.g. `failed:holiday:HTTP 500`). The holiday playlist is never created
+automatically: Chuck picks it in the holiday page's playlist links form.
 
 **When Apple fails** (expired cookie, Apple changes something, rate limit, or no
 `appleId`), the click **still records the song as added**, exactly as in spec 001. The card
@@ -179,7 +186,8 @@ New file **`apps-script/AppleMusic.gs`** (same Apps Script project), the client.
 - Every Apple path checks the requester against `ADMIN_USER_ID`, like the existing admin
   actions. Apple work only ever touches playlist IDs stored in the Playlists tab,
   plus month playlists it creates. There are no delete-playlist or library actions.
-- Holiday songs (`list: 'christmas'`): skip Apple entirely in this spec.
+- Holiday songs (`list: 'christmas'`): the same push / unpush / retry against the one
+  `holiday` target (see Behaviour). `rotateActive` retries their failed pushes too.
 
 ## Frontend
 
@@ -222,6 +230,8 @@ New file **`apps-script/AppleMusic.gs`** (same Apps Script project), the client.
 - Chuck pastes his token into Script Properties himself.
 - Chuck can point the app at his existing playlists (the picker); new ones are only
   created for months with no `appleLibraryId`.
+- **Holiday songs push to their `christmas-YYYY` playlist only** (decided Dec 5, 2026),
+  never to a month, All or Active.
 - **Month target = the song's `createdAt` month** (the app's rule). Before automation,
   Chuck sometimes filed end-of-month suggestions on the next month's playlist (Oct 28–29
   songs on "FTA: November 2026"); those past outliers are left as they are (decided
@@ -229,8 +239,6 @@ New file **`apps-script/AppleMusic.gs`** (same Apps Script project), the client.
 
 ## Open questions (none block the build)
 
-- **Holiday playlist:** push holiday songs to the `christmas-YYYY` Apple playlist too?
-  It's the same code with a different target; out of scope for the first pass.
 - **Spotify Active:** does Chuck keep a manual Spotify Active playlist, or is Active Apple-only?
 - **Share links for created playlists:** the library playlist's
   `attributes.playParams.globalId` (`pl.u-…`) might let us build the public share URL
@@ -264,6 +272,12 @@ banner and the playlist picker.
   the picker lists playlists and saves `appleLibraryId`; an unmatched song gives
   `manual`; buttons show Adding… / Removing… / Retrying…; non-admins see none of it;
   the holiday page has no picker and its songs get no `appleState`.
+- [x] Holiday push, checked Dec 5, 2026: the holiday page has the picker (saves the
+  `christmas-YYYY` row's `appleLibraryId`); marking gives `pushed` / `manual`, and a
+  failure is `failed:holiday:…` only; Retry pushes it; the tooltip names the holiday
+  playlist.
+- [ ] Live: mark a holiday song → it's on the holiday playlist only (not Dec 2026,
+  All or Active); unmark → removed.
 
 ## Rollout
 
@@ -273,7 +287,10 @@ banner and the playlist picker.
    a new version. Approve the external-request permission when asked. **Done** Dec 5, 2026.
 3. Chuck pastes `APPLE_MUSIC_USER_TOKEN` and picks his Apple playlists for `all`,
    `active` and the current month in the app.
-4. Merge the PR.
+4. Merge the PR. **Done** Dec 5, 2026 (#8); add and remove tested live.
+5. Holiday push: paste `Code.gs`, deploy a new version (no `setup()` needed: ChristmasSongs
+   already has `appleState`), merge, then pick the Apple playlist on the Christmas 2026
+   pill.
 
 ## Prototype and test results (Dec 4, 2026)
 

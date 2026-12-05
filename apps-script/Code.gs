@@ -43,13 +43,15 @@
  * (specs/003, client in AppleMusic.gs). When the curator marks a song added,
  * the backend adds it to the Apple playlists for its month (createdAt, script
  * timezone), all, and active, found by each row's appleLibraryId (p.xxxx, the
- * library id, not the share link). appleState is blank (not attempted: no
+ * library id, not the share link). Holiday songs (ChristmasSongs) go only on
+ * their year's christmas-YYYY playlist (target 'holiday'), never month, all or
+ * active. appleState is blank (not attempted: no
  * APPLE_MUSIC_USER_TOKEN, or not marked), 'pushed', 'manual' (no appleId, so the
  * curator adds it by hand), or 'failed:<targets>:<reason>' where <targets> are
- * the playlists still missing the song (month, all, active), so a retry adds only
- * those. Apple failing never stops the mark itself. rotateActive(), a daily
+ * the playlists still missing the song (month, all, active or holiday), so a
+ * retry adds only those. Apple failing never stops the mark itself. rotateActive(), a daily
  * trigger set up by installTriggers(), removes songs from the Apple Active
- * playlist ACTIVE_DAYS after pushedAt. Holiday songs never touch Apple.
+ * playlist ACTIVE_DAYS after pushedAt, and retries failed pushes on both tabs.
  *
  * Songs, comments, and meatloafs reference their user by id, so renaming a
  * person (or changing their DJ alias) never orphans their rows. Sheets created
@@ -339,8 +341,8 @@ function setInPlaylists(body) {
 
   var sheetName = songsSheetFor(body);
   var marking = clean(body.inPlaylists) === 'true';
-  // Holiday songs never touch Apple (specs/003), nor does anything without a token.
-  var apple = sheetName === SONGS_SHEET && appleConfigured();
+  // Nothing touches Apple without a token: then this is exactly spec 001.
+  var apple = appleConfigured();
 
   // The spec 001 update comes first and is written whatever Apple does next.
   var result = withSheetLock(function () {
@@ -364,16 +366,23 @@ function setInPlaylists(body) {
 
   if (marking) {
     // A state already set means this is a repeat click: it's been handled.
-    return result.song.appleState ? result : applePush(body.id, APPLE_TARGETS);
+    return result.song.appleState ? result : applePush(sheetName, body.id, appleTargetsFor(sheetName));
   }
-  return appleUnpush(body.id);
+  return appleUnpush(sheetName, body.id);
 }
 
 // ---------------------------------------------------------------- Apple Music (specs/003)
 
 // The playlists a song goes on. 'month' is the playlist of the song's createdAt
-// month (script timezone); the others are the Playlists rows of the same name.
+// month (script timezone), 'holiday' the christmas-YYYY playlist of its createdAt
+// year; the others are the Playlists rows of the same name.
 var APPLE_TARGETS = ['month', 'all', 'active'];
+var APPLE_HOLIDAY_TARGETS = ['holiday'];
+
+// Holiday songs go on their year's holiday playlist only (specs/003).
+function appleTargetsFor(sheetName) {
+  return sheetName === CHRISTMAS_SONGS_SHEET ? APPLE_HOLIDAY_TARGETS : APPLE_TARGETS;
+}
 
 /** Admin: push a song in failed:<targets>:<reason> state to those targets only. */
 function retryApple(body) {
@@ -382,14 +391,14 @@ function retryApple(body) {
   if (clean(body.requester) !== ADMIN_USER_ID) {
     return { error: 'Only the playlist curator can do that' };
   }
-  if (songsSheetFor(body) !== SONGS_SHEET) return { error: 'Holiday songs aren’t pushed to Apple Music' };
   if (!appleConfigured()) return { error: 'No Apple Music token in Script Properties' };
 
-  var found = findRowById(SONGS_SHEET, SONGS_HEADERS, clean(body.id));
+  var sheetName = songsSheetFor(body);
+  var found = findRowById(sheetName, SONGS_HEADERS, clean(body.id));
   if (!found) return { error: 'Song not found' };
-  var targets = appleFailedTargets(found.record.appleState);
+  var targets = appleFailedTargets(found.record.appleState, sheetName);
   if (!targets) return { song: found.record }; // nothing to retry
-  return applePush(found.record.id, targets);
+  return applePush(sheetName, found.record.id, targets);
 }
 
 /** Admin: the Apple playlists the app can write to, for the playlist picker. */
@@ -405,26 +414,27 @@ function listApplePlaylists(body) {
   return { playlists: res.playlists };
 }
 
-// Adds the song to the given targets and records appleState. Returns { song }.
-function applePush(songId, targets) {
+// Adds the song (on sheetName: Songs or ChristmasSongs) to the given targets and
+// records appleState. Returns { song }.
+function applePush(sheetName, songId, targets) {
   return withAppleLock(
     function () {
-      return applePushLocked(songId, targets);
+      return applePushLocked(sheetName, songId, targets);
     },
     function () {
-      return appleSaveState(songId, appleFailedState(targets, 'Busy, try again'));
+      return appleSaveState(sheetName, songId, appleFailedState(targets, 'Busy, try again'));
     }
   );
 }
 
 // applePush for a caller that already holds the Apple lock.
-function applePushLocked(songId, targets) {
-  var found = findRowById(SONGS_SHEET, SONGS_HEADERS, songId);
+function applePushLocked(sheetName, songId, targets) {
+  var found = findRowById(sheetName, SONGS_HEADERS, songId);
   if (!found) return { error: 'Song not found' };
   var song = found.record;
   if (song.inPlaylists !== 'true') return { song: song }; // unmarked while waiting
 
-  if (!/^\d+$/.test(song.appleId)) return appleSaveState(songId, 'manual');
+  if (!/^\d+$/.test(song.appleId)) return appleSaveState(sheetName, songId, 'manual');
 
   var stillMissing = [];
   var reason = '';
@@ -438,29 +448,29 @@ function applePushLocked(songId, targets) {
       if (!reason) reason = added.reason;
     }
   });
-  return appleSaveState(songId, stillMissing.length ? appleFailedState(stillMissing, reason) : 'pushed');
+  return appleSaveState(sheetName, songId, stillMissing.length ? appleFailedState(stillMissing, reason) : 'pushed');
 }
 
 // After an unmark: takes the song off every target it was pushed to (best
 // effort, failures ignored), then clears appleState. Returns { song }.
-function appleUnpush(songId) {
+function appleUnpush(sheetName, songId) {
   return withAppleLock(
     function () {
-      var found = findRowById(SONGS_SHEET, SONGS_HEADERS, songId);
+      var found = findRowById(sheetName, SONGS_HEADERS, songId);
       if (!found) return { error: 'Song not found' };
       var song = found.record;
       if (song.inPlaylists === 'true') return { song: song }; // re-marked while waiting
       var state = song.appleState;
-      if ((state === 'pushed' || appleFailedTargets(state)) && /^\d+$/.test(song.appleId)) {
-        APPLE_TARGETS.forEach(function (target) {
+      if ((state === 'pushed' || appleFailedTargets(state, sheetName)) && /^\d+$/.test(song.appleId)) {
+        appleTargetsFor(sheetName).forEach(function (target) {
           var playlist = appleTargetPlaylist(target, song, false);
           if (playlist.ok) appleRemoveTrack(playlist.id, song.appleId);
         });
       }
-      return appleSaveState(songId, '');
+      return appleSaveState(sheetName, songId, '');
     },
     function () {
-      return appleSaveState(songId, '');
+      return appleSaveState(sheetName, songId, '');
     }
   );
 }
@@ -468,11 +478,14 @@ function appleUnpush(songId) {
 // { ok, id, isNew } for a target's Apple playlist, or { ok: false, reason }.
 // With create, a month with no appleLibraryId gets a new "FTA <Mon YYYY>"
 // playlist, saved to its Playlists row (created with blank links if missing).
-// all and active are never created: the curator picks those.
+// all, active and holiday playlists are never created: the curator picks those.
 function appleTargetPlaylist(target, song, create) {
   var tz = Session.getScriptTimeZone();
   var created = new Date(song.createdAt);
-  var key = target === 'month' ? Utilities.formatDate(created, tz, 'yyyy-MM') : target;
+  var key =
+    target === 'month' ? Utilities.formatDate(created, tz, 'yyyy-MM')
+    : target === 'holiday' ? 'christmas-' + Utilities.formatDate(created, tz, 'yyyy')
+    : target;
   var row = findPlaylistRow(key);
   if (row && row.record.appleLibraryId) return { ok: true, id: row.record.appleLibraryId, isNew: false };
   if (!create || target !== 'month') return { ok: false, reason: 'No Apple playlist set for ' + key };
@@ -495,9 +508,9 @@ function appleTargetPlaylist(target, song, create) {
 }
 
 // Writes appleState on a song (re-read under the sheet lock). Returns { song }.
-function appleSaveState(songId, state) {
+function appleSaveState(sheetName, songId, state) {
   return withSheetLock(function () {
-    var found = findRowById(SONGS_SHEET, SONGS_HEADERS, songId);
+    var found = findRowById(sheetName, SONGS_HEADERS, songId);
     if (!found) return { error: 'Song not found' };
     found.record.appleState = state;
     writeRecord(found, SONGS_HEADERS, found.record);
@@ -511,10 +524,13 @@ function appleFailedState(targets, reason) {
 }
 
 // The targets still missing a song in failed:<targets>:<reason> state, or null.
-function appleFailedTargets(state) {
+// Only targets valid for the song's tab count, so a holiday song never retries
+// onto month, all or active.
+function appleFailedTargets(state, sheetName) {
   var m = /^failed:([a-z,]+):/.exec(String(state || ''));
   if (!m) return null;
-  var targets = m[1].split(',').filter(function (t) { return APPLE_TARGETS.indexOf(t) !== -1; });
+  var valid = appleTargetsFor(sheetName);
+  var targets = m[1].split(',').filter(function (t) { return valid.indexOf(t) !== -1; });
   return targets.length ? targets : null;
 }
 
@@ -523,6 +539,7 @@ function appleFailedTargets(state) {
  * they've been on Active for ACTIVE_DAYS (they stay on their month and all), then
  * retries every failed push. Only removes tracks whose catalog id belongs to an
  * app song that's no longer on Active, so anything Chuck added by hand stays.
+ * Holiday songs are never on Active; their failed pushes are retried too.
  * Running it twice is harmless.
  */
 function rotateActive() {
@@ -567,12 +584,15 @@ function rotateActive() {
       }
 
       var retried = 0, fixed = 0;
-      songs.forEach(function (s) {
-        var targets = appleFailedTargets(s.appleState);
-        if (!targets || s.inPlaylists !== 'true') return;
-        retried++;
-        var res = applePushLocked(s.id, targets);
-        if (res.song && res.song.appleState === 'pushed') fixed++;
+      [SONGS_SHEET, CHRISTMAS_SONGS_SHEET].forEach(function (sheetName) {
+        var list = sheetName === SONGS_SHEET ? songs : readAll(sheetName, SONGS_HEADERS);
+        list.forEach(function (s) {
+          var targets = appleFailedTargets(s.appleState, sheetName);
+          if (!targets || s.inPlaylists !== 'true') return;
+          retried++;
+          var res = applePushLocked(sheetName, s.id, targets);
+          if (res.song && res.song.appleState === 'pushed') fixed++;
+        });
       });
       parts.push('retried ' + retried + ' failed push(es), ' + fixed + ' now pushed');
       return parts.join('; ');
