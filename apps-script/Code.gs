@@ -1,13 +1,23 @@
 /**
  * Fight the Algorithm — Google Apps Script backend.
  *
- * Bound to a Google Sheet with five tabs (created by setup()):
+ * Bound to a Google Sheet with these tabs (created by setup()):
  *   Users:          id | firstName | lastName | alias | createdAt
  *   Songs:          id | song | artist | genre | userId | notes | createdAt | inPlaylists | pushedAt
  *                   | appleId | artworkUrl | matchStatus | appleState
  *   ChristmasSongs: same columns as Songs (the holiday edition's suggestions)
  *   Comments:  id | songId | userId | text | createdAt | loaf | firstTimer
  *   Playlists: month | spotifyUrl | appleMusicUrl | appleLibraryId
+ *   Subscriptions: id | userId | channel | address | status | token | kinds
+ *                  | createdAt | confirmedAt | welcomedAt
+ *   Notes:     month | text | updatedAt | sentAt
+ *   Sends:     key | kind | sentAt | recipients | result
+ *
+ * Subscriptions / Notes / Sends are the email notifications (specs/004, code in
+ * Notify.gs): who gets the weekly Active digest and the curator's monthly note,
+ * the notes themselves, and a log of what went out. doGet never returns them:
+ * addresses are personal and doGet is public. sendNotifications(), a daily
+ * trigger set up by installTriggers(), does the sending.
  *
  * Comments.loaf / Comments.firstTimer are the L.O.A.F. ("Listener Obsessed,
  * Absolute Fire") and First Timer badges, set when the comment is posted.
@@ -109,6 +119,11 @@ TEXT_COLUMNS[SONGS_SHEET] = ['song', 'artist', 'genre', 'notes', 'appleId'];
 TEXT_COLUMNS[CHRISTMAS_SONGS_SHEET] = ['song', 'artist', 'genre', 'notes', 'appleId'];
 TEXT_COLUMNS[COMMENTS_SHEET] = ['text'];
 TEXT_COLUMNS[PLAYLISTS_SHEET] = ['month'];
+// Notify.gs's tabs. The names are spelled out because Notify.gs's globals
+// (SUBSCRIPTIONS_SHEET, ...) may not be defined yet when this line runs.
+TEXT_COLUMNS['Subscriptions'] = ['address', 'kinds'];
+TEXT_COLUMNS['Notes'] = ['month', 'text'];
+TEXT_COLUMNS['Sends'] = ['key'];
 
 // Chuck — curates the Spotify / Apple Music playlists and sets the monthly
 // playlist links. Identity is honor system like everywhere else; this just
@@ -133,6 +148,9 @@ function setup() {
   ensureSheet(ss, CHRISTMAS_SONGS_SHEET, SONGS_HEADERS);
   ensureSheet(ss, COMMENTS_SHEET, COMMENTS_HEADERS);
   ensureSheet(ss, PLAYLISTS_SHEET, PLAYLISTS_HEADERS);
+  ensureSheet(ss, SUBSCRIPTIONS_SHEET, SUBSCRIPTIONS_HEADERS);
+  ensureSheet(ss, NOTES_SHEET, NOTES_HEADERS);
+  ensureSheet(ss, SENDS_SHEET, SENDS_HEADERS);
 }
 
 function ensureSheet(ss, name, headers) {
@@ -184,6 +202,11 @@ function doPost(e) {
       return jsonResponse(retryApple(body));
     case 'listApplePlaylists':
       return jsonResponse(listApplePlaylists(body));
+    // These send email, so they too take the lock only around their sheet work.
+    case 'setMySubscription':
+      return jsonResponse(setMySubscription(body));
+    case 'sendNoteNow':
+      return jsonResponse(sendNoteNow(body));
   }
 
   var lock = LockService.getScriptLock();
@@ -210,6 +233,16 @@ function doPost(e) {
         return jsonResponse(setPlaylistLinks(body));
       case 'importLegacy':
         return jsonResponse(importLegacy(body));
+      case 'getMySubscription':
+        return jsonResponse(getMySubscription(body));
+      case 'confirmSubscription':
+        return jsonResponse(confirmSubscription(body));
+      case 'unsubscribe':
+        return jsonResponse(unsubscribe(body));
+      case 'getNote':
+        return jsonResponse(getNote(body));
+      case 'saveNote':
+        return jsonResponse(saveNote(body));
       default:
         return jsonResponse({ error: 'Unknown action: ' + body.action });
     }
@@ -604,13 +637,23 @@ function rotateActive() {
   Logger.log('rotateActive: %s', summary);
 }
 
-/** Run once from the editor: creates the daily rotateActive trigger if it's missing. */
+/**
+ * Run once from the editor: creates the daily rotateActive (about 5am) and
+ * sendNotifications (about 8am, Notify.gs) triggers if they're missing.
+ */
 function installTriggers() {
+  installDailyTrigger('rotateActive', 5);
+  installDailyTrigger('sendNotifications', NOTIFY_TRIGGER_HOUR);
+}
+
+function installDailyTrigger(handler, hour) {
   var exists = ScriptApp.getProjectTriggers().some(function (t) {
-    return t.getHandlerFunction() === 'rotateActive';
+    return t.getHandlerFunction() === handler;
   });
-  if (!exists) ScriptApp.newTrigger('rotateActive').timeBased().everyDays(1).atHour(5).create();
-  Logger.log(exists ? 'rotateActive trigger already installed' : 'Installed a daily rotateActive trigger (around 5am)');
+  if (!exists) ScriptApp.newTrigger(handler).timeBased().everyDays(1).atHour(hour).create();
+  Logger.log(exists
+    ? handler + ' trigger already installed'
+    : 'Installed a daily ' + handler + ' trigger (around ' + hour + ':00)');
 }
 
 // Runs fn holding the script lock, which guards every sheet write (doPost takes

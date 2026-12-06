@@ -40,6 +40,14 @@ description: How to run and verify fight-the-algorithm changes in a real browser
   `failed:all,active:HTTP 429`, Maps `manual`, Christmas Wrapping `pushed`; the `all`,
   `active` and `christmas-2025` playlist rows have an `appleLibraryId`. Holiday songs
   push to the `holiday` target only.
+- Email notifications (specs/004), mocked in `src/mockNotify.js` under its own key
+  `fta-mock-notify-v1` (seed: one hand-seeded row, `loaf@example.com`, confirmed, not
+  yet welcomed). "Sent" emails land in `localStorage['fta-mock-outbox']`; read them
+  with `ftaMockOutbox()`. `ftaMockRunNotifications('2027-02-01')` runs the daily
+  trigger for that date (Feb 1, 2027 is a Monday and the 1st, so the email combines
+  note and digest). `localStorage['fta-mock-today'] = 'YYYY-MM-DD'` changes the app's
+  "today" for the Monthly note box (admin only, under "Monthly note" in the header).
+  Confirm / unsubscribe links are `/?email=confirm&token=…`.
 - Holiday submissions (and the main-page link) only show from the day after
   Thanksgiving through Dec 31. To test them at another time, run
   this before the app script loads (or stub `isHolidaySeason` in `src/months.js`
@@ -50,7 +58,7 @@ description: How to run and verify fight-the-algorithm changes in a real browser
 
 ## Cleanup
 
-- `localStorage.removeItem('fta-mock-data-v8'); localStorage.removeItem('fta-mock-apple'); localStorage.removeItem('fta-user-id')`
+- `['fta-mock-data-v8','fta-mock-apple','fta-user-id','fta-mock-notify-v1','fta-mock-outbox','fta-mock-today'].forEach(k => localStorage.removeItem(k))`
 - Kill the vite process, restore `src/config.js`, confirm with `git status` that
   only intended files are dirty.
 

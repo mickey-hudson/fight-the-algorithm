@@ -1013,3 +1013,61 @@ body.theme-holiday #root {
   opacity: 0.7;
   cursor: progress;
 }
+
+/* ---------------------------------------------------------------------------
+   Email updates and the monthly note (specs/004)
+   --------------------------------------------------------------------------- */
+
+.notification-settings,
+.monthly-note-admin {
+  margin-bottom: 1.5rem;
+}
+
+.settings-title {
+  margin: 0 0 0.5rem;
+  font-size: 1.05rem;
+}
+
+.settings-status {
+  margin: 0.5rem 0;
+  font-size: 0.9rem;
+}
+
+.check-group {
+  border: none;
+  margin: 0.75rem 0 0;
+  padding: 0;
+}
+
+.check-group legend {
+  padding: 0;
+  font-size: 0.85rem;
+  color: var(--text-muted);
+}
+
+.check-row {
+  display: flex;
+  gap: 0.5rem;
+  align-items: flex-start;
+  margin: 0.4rem 0 0;
+  font-size: 0.9rem;
+  color: var(--text);
+}
+
+.check-row input {
+  width: auto;
+  margin-top: 0.2rem;
+}
+
+.monthly-note-admin .form-actions,
+.notification-settings .form-actions {
+  flex-wrap: wrap;
+}
+
+.monthly-note-admin .form-actions .link-button {
+  margin-top: 1rem;
+}
+
+.email-link-card p {
+  margin: 0 0 0.5rem;
+}

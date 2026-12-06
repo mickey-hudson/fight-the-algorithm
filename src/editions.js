@@ -21,6 +21,8 @@ export const EDITIONS = {
     title: 'Fight the Algorithm',
     tagline: 'Songs from friends, not the feed.',
     hasActive: true,
+    // Email updates and the curator's monthly note (specs/004) live on the main page only.
+    hasNotifications: true,
     // Marking a song added pushes it to the Apple Music playlists (specs/003): its
     // month, All and Active.
     pushesToApple: true,
@@ -51,6 +53,7 @@ export const EDITIONS = {
     list: 'christmas', // backend: the ChristmasSongs tab
     songsKey: 'christmasSongs',
     hasActive: false,
+    hasNotifications: false,
     // Pushes to that year's holiday playlist only, never a month, All or Active.
     pushesToApple: true,
     appleTargetsLabel: 'this year’s holiday Apple Music playlist',
