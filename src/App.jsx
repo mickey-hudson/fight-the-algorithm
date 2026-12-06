@@ -17,6 +17,8 @@ import {
 } from './api'
 import { ADMIN_USER_IDS } from './config'
 import IdentityGate from './components/IdentityGate'
+import MonthlyNoteAdmin from './components/MonthlyNoteAdmin'
+import NotificationSettings from './components/NotificationSettings'
 import ProfileForm from './components/ProfileForm'
 import SongForm from './components/SongForm'
 import SongList from './components/SongList'
@@ -47,6 +49,8 @@ export default function App({ edition }) {
   const [error, setError] = useState('')
   const [showForm, setShowForm] = useState(false)
   const [editingProfile, setEditingProfile] = useState(false)
+  // Which notification panel is open (specs/004): 'email', 'note' (admin), or ''.
+  const [notifyPanel, setNotifyPanel] = useState('')
   // After a suggestion: explains why it isn't on Active yet. Cleared on crate switch.
   const [addNotice, setAddNotice] = useState('')
 
@@ -76,10 +80,16 @@ export default function App({ edition }) {
   // A stored id that no longer exists (user row deleted) falls back to the gate.
   const currentUser = usersById[userId]
   const isAdmin = ADMIN_USER_IDS.includes(userId)
+  const curatorAlias = ADMIN_USER_IDS.map((id) => usersById[id]?.alias).find(Boolean)
+
+  function toggleNotifyPanel(panel) {
+    setNotifyPanel((open) => (open === panel ? '' : panel))
+  }
 
   function handleSelectUser(id) {
     localStorage.setItem(USER_KEY, id)
     setUserId(id)
+    setNotifyPanel('')
   }
 
   async function handleRegister(fields) {
@@ -226,6 +236,22 @@ export default function App({ edition }) {
             <button className="link-button" onClick={() => setEditingProfile((v) => !v)}>
               Edit profile
             </button>
+            {edition.hasNotifications && (
+              <>
+                <span aria-hidden="true">·</span>
+                <button className="link-button" onClick={() => toggleNotifyPanel('email')}>
+                  Email updates
+                </button>
+              </>
+            )}
+            {edition.hasNotifications && isAdmin && (
+              <>
+                <span aria-hidden="true">·</span>
+                <button className="link-button" onClick={() => toggleNotifyPanel('note')}>
+                  Monthly note
+                </button>
+              </>
+            )}
             <span aria-hidden="true">·</span>
             <button className="link-button" onClick={() => handleSelectUser('')}>
               Not you?
@@ -265,6 +291,17 @@ export default function App({ edition }) {
           onSubmit={handleEditProfile}
           onCancel={() => setEditingProfile(false)}
         />
+      )}
+
+      {edition.hasNotifications && notifyPanel === 'email' && (
+        <NotificationSettings
+          requester={userId}
+          curatorAlias={curatorAlias}
+          onClose={() => setNotifyPanel('')}
+        />
+      )}
+      {edition.hasNotifications && isAdmin && notifyPanel === 'note' && (
+        <MonthlyNoteAdmin requester={userId} onClose={() => setNotifyPanel('')} />
       )}
 
       {edition.canSubmit() ? (

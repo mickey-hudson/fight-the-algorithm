@@ -52,6 +52,11 @@ shares song recommendations and comments on each other's picks.
   web player's unofficial API and the curator's own token). If Apple fails, the song
   is still marked and its card says to retry or add it by hand. Spotify stays manual.
   Holiday songs go on that year's holiday playlist only.
+- **Email updates** — people sign up under "Email updates" (confirmed by a link) or
+  the curator seeds addresses in the sheet. A **weekly digest** on Mondays lists what's
+  new on Active and what's leaving it (plus new holiday picks in season), and the
+  curator's **monthly note** goes out on the 1st if one is saved (`specs/004`). Every
+  email has a one-click unsubscribe; the app only ever shows a masked address.
 
 - **Holiday edition** — a separate red-and-green winter page at `/holiday/` for
   Christmas suggestions, stored in their own **ChristmasSongs** sheet tab with a
@@ -94,6 +99,12 @@ Five tabs in the Google Sheet, which doubles as an admin UI (edit/delete rows di
 | ChristmasSongs | same columns as Songs                                  |
 | Comments  | id, songId, userId, text, createdAt, loaf, firstTimer       |
 | Playlists | month, spotifyUrl, appleMusicUrl, appleLibraryId            |
+| Subscriptions | id, userId, channel, address, status, token, kinds, createdAt, confirmedAt, welcomedAt |
+| Notes     | month, text, updatedAt, sentAt                              |
+| Sends     | key, kind, sentAt, recipients, result                       |
+
+**Subscriptions**, **Notes** and **Sends** are the email notifications (`specs/004`,
+`apps-script/Notify.gs`). They're never returned to the browser.
 
 A **Meatloafs** tab (id, songId, userId, createdAt) may remain from the retired
 per-song vote feature; the app no longer reads or writes it, but the rows are kept
