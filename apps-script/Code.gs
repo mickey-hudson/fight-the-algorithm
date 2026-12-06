@@ -1048,6 +1048,116 @@ function backfillPushedAt() {
   Logger.log('backfillPushedAt: set pushedAt on %s song(s)', String(updated));
 }
 
+/**
+ * One-time Apple catch-up (specs/003) for songs marked before the Apple push went
+ * live: they're on the app's Active list (pushedAt within ACTIVE_DAYS) with a
+ * blank appleState, so they never reached the Apple playlists the app manages.
+ * For each, adds it to its month, all and active playlists where it isn't
+ * already (the curator added some by hand, and Apple allows duplicates), then
+ * sets appleState. pushedAt is never touched, so each song still rolls off
+ * Active on its original date (rotateActive does that on Apple too).
+ *
+ * - No appleId: appleState = manual.
+ * - A target with no Apple playlist set in the app: the song is left blank and
+ *   reported (marking it failed would make the daily retry create a new month
+ *   playlist). Set the playlist, then run this again.
+ * - An add that fails: failed:<targets>:<reason>, which the daily job retries.
+ *
+ * Run backfillApplePushDryRun first: it logs what would change and writes
+ * nothing. Safe to re-run: only songs with a blank appleState are looked at.
+ */
+function backfillApplePushDryRun() {
+  backfillApplePushRun(true);
+}
+
+function backfillApplePush() {
+  backfillApplePushRun(false);
+}
+
+function backfillApplePushRun(dryRun) {
+  var tag = dryRun ? 'backfillApplePush (dry run)' : 'backfillApplePush';
+  if (!appleConfigured()) {
+    Logger.log('%s: no APPLE_MUSIC_USER_TOKEN; nothing to do', tag);
+    return;
+  }
+  var summary = withAppleLock(
+    function () {
+      var cutoff = Date.now() - ACTIVE_DAYS * 24 * 60 * 60 * 1000;
+      var candidates = readAll(SONGS_SHEET, SONGS_HEADERS).filter(function (s) {
+        var pushed = new Date(s.pushedAt).getTime();
+        return s.inPlaylists === 'true' && !s.appleState && !isNaN(pushed) && pushed >= cutoff;
+      });
+
+      var tracksByPlaylist = {}; // playlist id → { catalogId: true }, read once each
+      function onPlaylist(playlistId, appleId) {
+        if (!tracksByPlaylist[playlistId]) {
+          var read = appleReadTracks(playlistId);
+          if (!read.ok) return read;
+          var ids = {};
+          read.tracks.forEach(function (t) { if (t.catalogId) ids[t.catalogId] = true; });
+          tracksByPlaylist[playlistId] = ids;
+        }
+        return { ok: true, present: !!tracksByPlaylist[playlistId][appleId] };
+      }
+
+      var counts = { pushed: 0, manual: 0, failed: 0, blank: 0, added: 0 };
+      candidates.forEach(function (song) {
+        var label = '"' + song.song + '" by ' + song.artist + ' (pushedAt ' + song.pushedAt + ')';
+        if (!/^\d+$/.test(song.appleId)) {
+          counts.manual++;
+          Logger.log('%s: %s: no appleId → manual', tag, label);
+          if (!dryRun) appleSaveState(SONGS_SHEET, song.id, 'manual');
+          return;
+        }
+
+        var added = [], already = [], unset = [], failed = [], reason = '';
+        APPLE_TARGETS.forEach(function (target) {
+          var playlist = appleTargetPlaylist(target, song, false);
+          if (!playlist.ok) return unset.push(target);
+          var check = onPlaylist(playlist.id, song.appleId);
+          if (!check.ok) {
+            failed.push(target);
+            if (!reason) reason = check.reason;
+            return;
+          }
+          if (check.present) return already.push(target);
+          if (!dryRun) {
+            var res = appleAddTrack(playlist.id, song.appleId, false);
+            if (!res.ok) {
+              failed.push(target);
+              if (!reason) reason = res.reason;
+              return;
+            }
+            tracksByPlaylist[playlist.id][song.appleId] = true;
+          }
+          added.push(target);
+        });
+        counts.added += added.length;
+
+        var state = unset.length ? '' : failed.length ? appleFailedState(failed, reason) : 'pushed';
+        if (unset.length) counts.blank++;
+        else if (failed.length) counts.failed++;
+        else counts.pushed++;
+        Logger.log('%s: %s: %s%s%s%s → %s', tag, label,
+          added.length ? (dryRun ? 'would add to ' : 'added to ') + added.join(',') + '; ' : '',
+          already.length ? 'already on ' + already.join(',') + '; ' : '',
+          unset.length ? 'NO PLAYLIST SET for ' + unset.join(',') + '; ' : '',
+          failed.length ? 'failed ' + failed.join(',') + ' (' + reason + '); ' : '',
+          state || 'left blank');
+        if (!dryRun && state) appleSaveState(SONGS_SHEET, song.id, state);
+      });
+
+      return candidates.length + ' song(s): ' + counts.pushed + ' pushed, ' + counts.manual +
+        ' manual, ' + counts.failed + ' failed, ' + counts.blank + ' left blank; ' +
+        counts.added + ' playlist add(s)' + (dryRun ? ' would be made' : '');
+    },
+    function () {
+      return 'skipped: another Apple update was running';
+    }
+  );
+  Logger.log('%s: %s', tag, summary);
+}
+
 function jsonResponse(data) {
   return ContentService.createTextOutput(JSON.stringify(data)).setMimeType(
     ContentService.MimeType.JSON

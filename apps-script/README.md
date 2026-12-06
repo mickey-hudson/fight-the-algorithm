@@ -154,6 +154,14 @@ Adding this to an existing sheet:
 4. Redeploy (**Manage deployments → Edit → New version**).
 5. In the app, set the Apple Music playlist for `all`, `active` and the current
    month.
+6. Songs marked before this went live are on the app's Active list but have a
+   blank `appleState`, so they never reached the Apple playlists. Run
+   **`backfillApplePushDryRun`** and read the log, then **`backfillApplePush`**.
+   It adds each one to its month, `all` and `active` playlists where it isn't
+   already, sets `appleState`, and leaves `pushedAt` alone (so it still rolls off
+   Active on its original date). A song whose month has no Apple playlist set is
+   left blank and logged: set the playlist in the app and run it again. Safe to
+   re-run.
 
 ## Email notifications (Subscriptions, Notes, Sends)
 
