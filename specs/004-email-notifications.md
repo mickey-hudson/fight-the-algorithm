@@ -1,6 +1,12 @@
 # 004: Email notifications: weekly Active digest and Chuck's monthly note
 
 **Status:** Implemented (rollout pending)
+
+**Trial (Dec 6, 2026):** for the first few weeks only DJ Chunk (the curator) and DJ
+Mildred see "Email updates" and "Monthly note" in the app (`NOTIFY_TESTER_IDS` in
+`src/config.js`; set it to `null` to open it to everyone). This is frontend-only.
+During the trial, seed only their two addresses in Subscriptions, because the trigger
+emails every confirmed row.
 **Depends on:** 001 (`pushedAt`, the Active window)
 
 ## Why

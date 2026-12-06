@@ -15,7 +15,7 @@ import {
   editUser,
   isMockMode,
 } from './api'
-import { ADMIN_USER_IDS } from './config'
+import { ADMIN_USER_IDS, NOTIFY_TESTER_IDS } from './config'
 import IdentityGate from './components/IdentityGate'
 import MonthlyNoteAdmin from './components/MonthlyNoteAdmin'
 import NotificationSettings from './components/NotificationSettings'
@@ -80,6 +80,9 @@ export default function App({ edition }) {
   // A stored id that no longer exists (user row deleted) falls back to the gate.
   const currentUser = usersById[userId]
   const isAdmin = ADMIN_USER_IDS.includes(userId)
+  // Trial (specs/004): only NOTIFY_TESTER_IDS see the email features for now.
+  const showNotifications =
+    edition.hasNotifications && (!NOTIFY_TESTER_IDS || NOTIFY_TESTER_IDS.includes(userId))
   const curatorAlias = ADMIN_USER_IDS.map((id) => usersById[id]?.alias).find(Boolean)
 
   function toggleNotifyPanel(panel) {
@@ -236,7 +239,7 @@ export default function App({ edition }) {
             <button className="link-button" onClick={() => setEditingProfile((v) => !v)}>
               Edit profile
             </button>
-            {edition.hasNotifications && (
+            {showNotifications && (
               <>
                 <span aria-hidden="true">·</span>
                 <button className="link-button" onClick={() => toggleNotifyPanel('email')}>
@@ -244,7 +247,7 @@ export default function App({ edition }) {
                 </button>
               </>
             )}
-            {edition.hasNotifications && isAdmin && (
+            {showNotifications && isAdmin && (
               <>
                 <span aria-hidden="true">·</span>
                 <button className="link-button" onClick={() => toggleNotifyPanel('note')}>
@@ -293,14 +296,14 @@ export default function App({ edition }) {
         />
       )}
 
-      {edition.hasNotifications && notifyPanel === 'email' && (
+      {showNotifications && notifyPanel === 'email' && (
         <NotificationSettings
           requester={userId}
           curatorAlias={curatorAlias}
           onClose={() => setNotifyPanel('')}
         />
       )}
-      {edition.hasNotifications && isAdmin && notifyPanel === 'note' && (
+      {showNotifications && isAdmin && notifyPanel === 'note' && (
         <MonthlyNoteAdmin requester={userId} onClose={() => setNotifyPanel('')} />
       )}
 

@@ -57,6 +57,7 @@ shares song recommendations and comments on each other's picks.
   new on Active and what's leaving it (plus new holiday picks in season), and the
   curator's **monthly note** goes out on the 1st if one is saved (`specs/004`). Every
   email has a one-click unsubscribe; the app only ever shows a masked address.
+  *In trial:* only the people in `NOTIFY_TESTER_IDS` (`src/config.js`) see it for now.
 
 - **Holiday edition** — a separate red-and-green winter page at `/holiday/` for
   Christmas suggestions, stored in their own **ChristmasSongs** sheet tab with a

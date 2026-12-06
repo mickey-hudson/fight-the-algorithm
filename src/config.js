@@ -10,3 +10,13 @@ export const ADMIN_USER_IDS = [
   '70327eee-132f-4381-8aac-aaec1effa461',
   'seed-u1', // mock-mode Sam, so the admin UI is testable without a backend
 ];
+
+// Email updates and the monthly note (specs/004) are in a trial: only these people
+// see them in the app (DJ Chunk, the curator, and DJ Mildred). Set to null to show them to
+// everyone. Frontend-only: the backend accepts anyone's requests either way.
+export const NOTIFY_TESTER_IDS = [
+  '70327eee-132f-4381-8aac-aaec1effa461', // DJ Chunk (curator)
+  'd5cba64c-d2dd-435a-bdb2-da6a4dea2b83', // DJ Mildred
+  'seed-u1', // mock-mode Sam (admin), so the trial UI is testable without a backend
+  'seed-u2', // mock-mode Alex (non-admin)
+];
