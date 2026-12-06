@@ -11,11 +11,13 @@ One-time setup, ~5 minutes. You'll end up with a web app URL to paste into `src/
 
 1. In the spreadsheet, open **Extensions → Apps Script**.
 2. Delete the placeholder code in `Code.gs` and paste in the full contents of
-   [`Code.gs`](./Code.gs) from this folder.
+   [`Code.gs`](./Code.gs) from this folder. Add script files named `AppleMusic` and
+   `Notify` (**+ → Script**) and paste in [`AppleMusic.gs`](./AppleMusic.gs) and
+   [`Notify.gs`](./Notify.gs).
 3. Save (⌘S), then in the function dropdown next to **Run**, select **`setup`** and click **Run**.
    - Grant the permissions it asks for (it's your own script accessing your own sheet).
    - This creates the **Users**, **Songs**, **ChristmasSongs**, **Comments**, and
-     **Playlists** tabs
+     **Playlists**, **Subscriptions**, **Notes** and **Sends** tabs
      with headers. (Safe to re-run after updating the script — existing data is
      kept.)
 
@@ -152,6 +154,39 @@ Adding this to an existing sheet:
 4. Redeploy (**Manage deployments → Edit → New version**).
 5. In the app, set the Apple Music playlist for `all`, `active` and the current
    month.
+
+## Email notifications (Subscriptions, Notes, Sends)
+
+`specs/004`, code in [`Notify.gs`](./Notify.gs). A daily `sendNotifications`
+trigger (about 8am, after `rotateActive`) sends:
+
+- **Mondays:** the weekly digest (new on Active in the last 7 days, leaving it in the
+  next 7, plus new holiday picks in holiday season). Skipped when there's nothing to say.
+- **The 1st:** the curator's note for that month, if one is saved in **Notes**. Blank → no email.
+- **Any day:** a one-time welcome to rows seeded by hand.
+
+Each person gets one email combining whatever is due. **Sends** logs every send by key
+(`weekly-YYYY-MM-DD`, `monthly-YYYY-MM`), so re-running never sends twice. Emails go
+from the account that owns the script, shown as "Fight the Algorithm".
+
+**Seeding subscribers by hand:** add a **Subscriptions** row with just `address`
+(and optionally `kinds`, default `weekly,monthly`). The script fills in `id`, `token`,
+`channel = email` and `status = confirmed` the next time it reads the tab, and sends a
+welcome email on the next morning run. If that person later signs up in the app with
+the same address, their user claims the row.
+
+Script Properties (all optional): `NOTIFY_REPLY_TO` (Reply-To on every email),
+`NOTIFY_CURATOR_EMAIL` (where the copy of a "Send now" note goes; default: the
+curator's own subscription, else the script owner). `NOTIFY_LAST_RUN` is set by the script.
+
+**Rolling it out:**
+
+1. Paste `Code.gs` and `Notify.gs`, then run **`setup()`** (creates the three tabs).
+2. Run **`installTriggers()`** (adds the `sendNotifications` trigger) and approve the
+   **send email as you** permission.
+3. Redeploy (**Manage deployments → Edit → New version**).
+4. Seed **Subscriptions**, then run **`previewDigest()`**: it emails today's digest
+   and the next saved note to the script owner only, and changes nothing.
 
 ## L.O.A.F. / First Timer comment badges
 

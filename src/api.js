@@ -1,5 +1,6 @@
 import { APPS_SCRIPT_URL } from './config'
 import { normalizeMonth } from './months'
+import { createNotifyMock } from './mockNotify'
 
 // POST bodies are sent as plain text (fetch's default for string bodies) rather than
 // application/json: Apps Script can't answer CORS preflight OPTIONS requests, and
@@ -107,6 +108,53 @@ export async function editUser(fields) {
   if (isMockMode) return mockEditUser(fields)
   const data = await post({ action: 'editUser', ...fields })
   return data.user
+}
+
+// --- Email notifications (specs/004) ---
+// Subscription calls return { status, kinds, maskedAddress } (or null): the backend
+// never sends a full address back. Note calls return the monthly note box's state.
+
+export async function getMySubscription(fields) {
+  if (isMockMode) return notifyMock.getMySubscription(fields)
+  const data = await post({ action: 'getMySubscription', ...fields })
+  return data.subscription
+}
+
+// address: a new address, '' to stop all emails, or leave it out to keep the current one.
+export async function setMySubscription(fields) {
+  if (isMockMode) return notifyMock.setMySubscription(fields)
+  const data = await post({ action: 'setMySubscription', ...fields })
+  return data.subscription
+}
+
+export async function confirmSubscription(fields) {
+  if (isMockMode) return notifyMock.confirmSubscription(fields)
+  const data = await post({ action: 'confirmSubscription', ...fields })
+  return data.subscription
+}
+
+export async function unsubscribe(fields) {
+  if (isMockMode) return notifyMock.unsubscribe(fields)
+  const data = await post({ action: 'unsubscribe', ...fields })
+  return data.subscription
+}
+
+export async function getNote(fields) {
+  if (isMockMode) return notifyMock.getNote(fields)
+  const data = await post({ action: 'getNote', ...fields })
+  return data.note
+}
+
+export async function saveNote(fields) {
+  if (isMockMode) return notifyMock.saveNote(fields)
+  const data = await post({ action: 'saveNote', ...fields })
+  return data.note
+}
+
+export async function sendNoteNow(fields) {
+  if (isMockMode) return notifyMock.sendNoteNow(fields)
+  const data = await post({ action: 'sendNoteNow', ...fields })
+  return data.note
 }
 
 // --- Mock backend (used until APPS_SCRIPT_URL is configured) ---
@@ -347,6 +395,10 @@ const MOCK_SEED = {
     },
   ],
 }
+
+// Email notifications (specs/004) keep their own localStorage key, so mockFetchAll
+// never returns addresses, just like the real doGet.
+const notifyMock = createNotifyMock(() => mockLoad())
 
 function mockLoad() {
   try {

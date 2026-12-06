@@ -1,7 +1,15 @@
 import { useEffect, useRef, useState } from 'react'
 
-// Two-step delete: first click arms the button, second click within 4s confirms.
-export default function ConfirmButton({ label, confirmLabel, onConfirm }) {
+// Two-step action (delete by default): first click arms the button, second click
+// within 4s confirms.
+export default function ConfirmButton({
+  label,
+  confirmLabel,
+  onConfirm,
+  busyLabel = 'Deleting…',
+  className = 'link-button danger',
+  disabled = false,
+}) {
   const [armed, setArmed] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -22,16 +30,17 @@ export default function ConfirmButton({ label, confirmLabel, onConfirm }) {
       await onConfirm()
     } catch (err) {
       setError(err.message)
-      setArmed(false)
     } finally {
+      // Delete usually unmounts the button; other actions leave it on screen, disarmed.
+      setArmed(false)
       setBusy(false)
     }
   }
 
   return (
     <>
-      <button className="link-button danger" onClick={handleClick} disabled={busy}>
-        {busy ? 'Deleting…' : armed ? confirmLabel : label}
+      <button type="button" className={className} onClick={handleClick} disabled={busy || disabled}>
+        {busy ? busyLabel : armed ? confirmLabel : label}
       </button>
       {error && <span className="status error inline-error">{error}</span>}
     </>
