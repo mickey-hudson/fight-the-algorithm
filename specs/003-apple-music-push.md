@@ -291,6 +291,18 @@ banner and the playlist picker.
 5. Holiday push: paste `Code.gs`, deploy a new version (no `setup()` needed: ChristmasSongs
    already has `appleState`), merge, then pick the Apple playlist on the Christmas 2026
    pill.
+6. **Catch-up for songs marked before step 2** (added Dec 6, 2026). They were on the
+   app's Active list with a blank `appleState`, so they weren't on the Apple Active
+   playlist. One-off editor functions in `Code.gs`, `backfillApplePushDryRun()` then
+   `backfillApplePush()`: for Songs rows marked `true`, with `pushedAt` within
+   `ACTIVE_DAYS` and a blank `appleState`, add the song to each of month, All and Active
+   **only where it isn't already** (Chuck added some by hand, and Apple allows
+   duplicates), then set `appleState` (`pushed`, `manual`, or `failed:…` for the daily
+   retry). `pushedAt` is never changed, so each song rolls off Active on its original
+   date. A target with no `appleLibraryId` leaves the song blank and is logged, rather
+   than marked failed, so the daily retry doesn't create a new month playlist.
+   - [x] Ran Dec 6, 2026: 9 songs (Nov 6–15) were already on their month and All
+     playlists; each was added to Active only and set to `pushed`.
 
 ## Prototype and test results (Dec 4, 2026)
 
