@@ -1,4 +1,4 @@
-import { ADMIN_USER_IDS } from './config'
+import { ADMIN_USER_IDS, MONTHLY_NOTE_ENABLED } from './config'
 import { ACTIVE_DAYS, isHolidaySeason } from './months'
 import { appleMusicSongUrl } from './itunes'
 
@@ -179,7 +179,10 @@ export function createNotifyMock(loadAppData) {
       parts.note ? `A note from ${curator}` : parts.digest ? 'This week on Active' : 'You’re on the list'
     }`
     const text = [
-      parts.welcome && `You’re on the Fight the Algorithm email list (weekly Active roundup + a monthly note from ${curator}).`,
+      parts.welcome &&
+        `You’re on the Fight the Algorithm email list (weekly Active roundup${
+          MONTHLY_NOTE_ENABLED ? ` + a monthly note from ${curator}` : ''
+        }).`,
       parts.note && `A note from ${curator}:\n\n${parts.note}`,
       parts.digest,
       `Suggest a song or comment on a pick: ${location.origin}/`,
@@ -206,7 +209,7 @@ export function createNotifyMock(loadAppData) {
       if (weekly) state.sends.push({ key: `weekly-${today.ymd}`, kind: 'weekly', sentAt: nowIso })
     }
     let note = ''
-    if (today.day === 1 && !state.sends.some((s) => s.key === `monthly-${today.month}`)) {
+    if (MONTHLY_NOTE_ENABLED && today.day === 1 && !state.sends.some((s) => s.key === `monthly-${today.month}`)) {
       const row = state.notes.find((n) => n.month === today.month)
       if (row?.text && !row.sentAt) {
         note = row.text
@@ -342,6 +345,7 @@ export function createNotifyMock(loadAppData) {
     async saveNote({ requester, text }) {
       await delay()
       requireAdmin(requester)
+      if (!MONTHLY_NOTE_ENABLED) throw new Error('The monthly note is turned off for now')
       const state = load()
       const target = noteTarget(state, todayOf(now()))
       setNote(state, target.month, { text: String(text || '').trim(), updatedAt: new Date().toISOString() })
@@ -352,6 +356,7 @@ export function createNotifyMock(loadAppData) {
     async sendNoteNow({ requester, text }) {
       await delay(1000)
       requireAdmin(requester)
+      if (!MONTHLY_NOTE_ENABLED) throw new Error('The monthly note is turned off for now')
       const body = String(text || '').trim()
       if (!body) throw new Error('Write the note first')
       const state = load()

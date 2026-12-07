@@ -15,7 +15,7 @@ import {
   editUser,
   isMockMode,
 } from './api'
-import { ADMIN_USER_IDS, NOTIFY_TESTER_IDS } from './config'
+import { ADMIN_USER_IDS, MONTHLY_NOTE_ENABLED, NOTIFY_TESTER_IDS } from './config'
 import IdentityGate from './components/IdentityGate'
 import MonthlyNoteAdmin from './components/MonthlyNoteAdmin'
 import NotificationSettings from './components/NotificationSettings'
@@ -247,7 +247,7 @@ export default function App({ edition }) {
                 </button>
               </>
             )}
-            {showNotifications && isAdmin && (
+            {showNotifications && isAdmin && MONTHLY_NOTE_ENABLED && (
               <>
                 <span aria-hidden="true">·</span>
                 <button className="link-button" onClick={() => toggleNotifyPanel('note')}>
@@ -303,7 +303,7 @@ export default function App({ edition }) {
           onClose={() => setNotifyPanel('')}
         />
       )}
-      {showNotifications && isAdmin && notifyPanel === 'note' && (
+      {showNotifications && isAdmin && MONTHLY_NOTE_ENABLED && notifyPanel === 'note' && (
         <MonthlyNoteAdmin requester={userId} onClose={() => setNotifyPanel('')} />
       )}
 

@@ -1,13 +1,16 @@
 import { useEffect, useState } from 'react'
 import { getMySubscription, setMySubscription } from '../api'
+import { MONTHLY_NOTE_ENABLED } from '../config'
 
 // "Email updates" (specs/004): sign up for the weekly Active digest and the curator's
 // monthly note. The backend only ever returns a masked address (m•••@gmail.com), since
 // identity is honor-system: leave the address blank to keep the current one.
+// While MONTHLY_NOTE_ENABLED is off, only the weekly box shows; a saved 'monthly' kind
+// is kept as is (the backend sends no note while it's off).
 export default function NotificationSettings({ requester, curatorAlias, onClose }) {
   const [sub, setSub] = useState(undefined) // undefined: loading; null: never signed up
   const [address, setAddress] = useState('')
-  const [kinds, setKinds] = useState(['weekly', 'monthly'])
+  const [kinds, setKinds] = useState(MONTHLY_NOTE_ENABLED ? ['weekly', 'monthly'] : ['weekly'])
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
@@ -90,14 +93,16 @@ export default function NotificationSettings({ requester, curatorAlias, onClose 
           />
           The weekly Active digest (Mondays): what’s new on Active and what’s leaving
         </label>
-        <label className="check-row">
-          <input
-            type="checkbox"
-            checked={kinds.includes('monthly')}
-            onChange={() => toggle('monthly')}
-          />
-          {curator}’s note at the start of each month
-        </label>
+        {MONTHLY_NOTE_ENABLED && (
+          <label className="check-row">
+            <input
+              type="checkbox"
+              checked={kinds.includes('monthly')}
+              onChange={() => toggle('monthly')}
+            />
+            {curator}’s note at the start of each month
+          </label>
+        )}
       </fieldset>
 
       {notice && <p className="hint settings-notice">{notice}</p>}
@@ -124,6 +129,10 @@ function statusLine(sub) {
   if (sub.status === 'pending')
     return `Waiting for you to confirm ${sub.maskedAddress}: check your inbox (and spam).`
   if (sub.status === 'unsubscribed') return `Unsubscribed (${sub.maskedAddress}).`
-  if (!sub.kinds.length) return `Signed up as ${sub.maskedAddress}, but both boxes are off, so nothing is sent.`
+  const shown = MONTHLY_NOTE_ENABLED ? sub.kinds : sub.kinds.filter((k) => k !== 'monthly')
+  if (!shown.length)
+    return `Signed up as ${sub.maskedAddress}, but ${
+      MONTHLY_NOTE_ENABLED ? 'both boxes are' : 'the box is'
+    } off, so nothing is sent.`
   return `Sending to ${sub.maskedAddress}.`
 }

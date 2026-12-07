@@ -171,6 +171,9 @@ trigger (about 8am, after `rotateActive`) sends:
 - **Mondays:** the weekly digest (new on Active in the last 7 days, leaving it in the
   next 7, plus new holiday picks in holiday season). Skipped when there's nothing to say.
 - **The 1st:** the curator's note for that month, if one is saved in **Notes**. Blank → no email.
+  *Turned off for now:* `NOTIFY_MONTHLY_ENABLED = false` in `Notify.gs` (must match
+  `MONTHLY_NOTE_ENABLED` in `src/config.js`) skips the note, refuses `saveNote` /
+  `sendNoteNow`, and drops the note from the welcome email.
 - **Any day:** a one-time welcome to rows seeded by hand.
 
 Each person gets one email combining whatever is due. **Sends** logs every send by key
