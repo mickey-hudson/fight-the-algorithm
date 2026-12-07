@@ -38,6 +38,13 @@ var SENDS_HEADERS = ['key', 'kind', 'sentAt', 'recipients', 'result'];
 var NOTIFY_KINDS = ['weekly', 'monthly'];
 var NOTIFY_DEFAULT_KINDS = 'weekly,monthly';
 
+// The curator's monthly note is off for now (the emails come from the script owner's
+// address, not the curator's): while false, no note goes out, saveNote / sendNoteNow
+// refuse, and the welcome email mentions only the weekly digest. Subscriptions keep
+// their 'monthly' kind, so turning this back on needs no data changes.
+// Must match MONTHLY_NOTE_ENABLED in src/config.js.
+var NOTIFY_MONTHLY_ENABLED = false;
+
 // Where the confirm / unsubscribe links and the "open the app" link point.
 var NOTIFY_APP_URL = 'https://ftaplaylist.com/';
 var NOTIFY_FROM_NAME = 'Fight the Algorithm';
@@ -94,7 +101,7 @@ function previewDigest() {
   var note = notifyFindNote(ctx.notes, target.month);
   var owner = Session.getEffectiveUser().getEmail();
   var parts = {
-    note: note && note.text ? note.text : '',
+    note: NOTIFY_MONTHLY_ENABLED && note && note.text ? note.text : '',
     digest: digest,
   };
   var message = notifyCompose(parts, ctx.curatorAlias, '#preview');
@@ -217,7 +224,7 @@ function notifyPlan(today, now, ctx) {
 
   var note = '';
   var monthlyKey = 'monthly-' + today.month;
-  if (today.day === 1 && !notifySendFor(ctx.sends, monthlyKey)) {
+  if (NOTIFY_MONTHLY_ENABLED && today.day === 1 && !notifySendFor(ctx.sends, monthlyKey)) {
     var row = notifyFindNote(ctx.notes, today.month);
     if (row && row.text && !row.sentAt) {
       note = row.text;
@@ -279,12 +286,13 @@ function notifyCompose(parts, curatorAlias, unsubscribeUrl) {
   var html = [];
 
   if (parts.welcome) {
+    var noteLine = NOTIFY_MONTHLY_ENABLED ? ', plus a note from ' + curator + ' at the start of each month' : '';
+    var noteHtml = NOTIFY_MONTHLY_ENABLED
+      ? ', plus a note from ' + notifyEscape(curator) + ' at the start of each month' : '';
     text.push('You’re on the Fight the Algorithm email list: a weekly roundup of what’s ' +
-      'new on Active and leaving it, plus a note from ' + curator + ' at the start of each ' +
-      'month. If this landed in spam, please mark it “not spam”.');
+      'new on Active and leaving it' + noteLine + '. If this landed in spam, please mark it “not spam”.');
     html.push('<p>You’re on the Fight the Algorithm email list: a weekly roundup of what’s new ' +
-      'on Active and leaving it, plus a note from ' + notifyEscape(curator) + ' at the start of ' +
-      'each month. If this landed in spam, please mark it “not spam”.</p>');
+      'on Active and leaving it' + noteHtml + '. If this landed in spam, please mark it “not spam”.</p>');
   }
 
   if (parts.note) {
@@ -759,6 +767,7 @@ function getNote(body) {
 function saveNote(body) {
   var denied = notifyRequireAdmin(body);
   if (denied) return denied;
+  if (!NOTIFY_MONTHLY_ENABLED) return { error: 'The monthly note is turned off for now' };
   var ctx = notifyNoteContext();
   var target = notifyNoteTarget(notifyToday(new Date()), ctx);
   notifySaveNoteRow(target.month, { text: clean(body.text), updatedAt: new Date().toISOString() });
@@ -774,6 +783,7 @@ function saveNote(body) {
 function sendNoteNow(body) {
   var denied = notifyRequireAdmin(body);
   if (denied) return denied;
+  if (!NOTIFY_MONTHLY_ENABLED) return { error: 'The monthly note is turned off for now' };
   var text = clean(body.text);
   if (!text) return { error: 'Write the note first' };
 

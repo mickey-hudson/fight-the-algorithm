@@ -55,7 +55,8 @@ shares song recommendations and comments on each other's picks.
 - **Email updates** — people sign up under "Email updates" (confirmed by a link) or
   the curator seeds addresses in the sheet. A **weekly digest** on Mondays lists what's
   new on Active and what's leaving it (plus new holiday picks in season), and the
-  curator's **monthly note** goes out on the 1st if one is saved (`specs/004`). Every
+  curator's **monthly note** goes out on the 1st if one is saved (`specs/004`; the
+  monthly note is **turned off for now**, `MONTHLY_NOTE_ENABLED`). Every
   email has a one-click unsubscribe; the app only ever shows a masked address.
   *In trial:* only the people in `NOTIFY_TESTER_IDS` (`src/config.js`) see it for now.
 
