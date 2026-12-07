@@ -106,6 +106,14 @@ project share one global scope.
   monthly emails are built once and then personalised per recipient (the unsubscribe link).
   Before sending, `MailApp.getRemainingDailyQuota()` is checked. If the quota is too short
   for the run, the run sends nothing and logs why.
+- **The look (Dec 7, 2026):** the HTML emails (digest, welcome, note, confirmation)
+  use the app's dark theme: the `:root` colours from `src/styles.css` live in
+  `NOTIFY_THEME` in `Notify.gs`, with the app title and tagline at the top. Each song is a
+  card with its Apple Music artwork (`artworkUrl`; a ♪ tile when there's none), title,
+  artist, and the DJ alias in the accent colour. Playlist links and "Suggest a song" are
+  pill buttons, and there's hidden inbox preview text (e.g. "New on Active: Espresso by
+  Sabrina Carpenter."). Inline styles and tables only, since Gmail drops `<style>`
+  blocks in some clients. The plain-text part is unchanged.
 - **`sendNotifications()`**: a daily time trigger at about 8am (script timezone),
   after `rotateActive` at about 5am, so "Leaving Active" matches the playlist. It decides
   for itself what's due today (welcomes for seeded rows, Monday → weekly, the 1st →

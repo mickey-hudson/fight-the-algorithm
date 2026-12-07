@@ -190,6 +190,7 @@ function notifyDigest(now, ctx) {
       artist: s.artist,
       alias: (ctx.usersById[s.userId] && ctx.usersById[s.userId].alias) || 'unknown DJ',
       appleId: /^\d+$/.test(s.appleId || '') ? s.appleId : '',
+      artworkUrl: s.artworkUrl || '',
       leavesOn: s.pushedAt ? new Date(new Date(s.pushedAt).getTime() + activeMs) : null,
     };
   };
@@ -282,8 +283,10 @@ function notifyCompose(parts, curatorAlias, unsubscribeUrl) {
   else subject = 'You’re on the list';
   subject = 'Fight the Algorithm: ' + subject;
 
+  var c = NOTIFY_THEME;
   var text = [];
   var html = [];
+  var preheader = '';
 
   if (parts.welcome) {
     var noteLine = NOTIFY_MONTHLY_ENABLED ? ', plus a note from ' + curator + ' at the start of each month' : '';
@@ -291,77 +294,180 @@ function notifyCompose(parts, curatorAlias, unsubscribeUrl) {
       ? ', plus a note from ' + notifyEscape(curator) + ' at the start of each month' : '';
     text.push('You’re on the Fight the Algorithm email list: a weekly roundup of what’s ' +
       'new on Active and leaving it' + noteLine + '. If this landed in spam, please mark it “not spam”.');
-    html.push('<p>You’re on the Fight the Algorithm email list: a weekly roundup of what’s new ' +
-      'on Active and leaving it' + noteHtml + '. If this landed in spam, please mark it “not spam”.</p>');
+    html.push(notifyCard('<p style="margin:0">You’re on the list: a weekly roundup of what’s new ' +
+      'on Active and leaving it' + noteHtml + '.</p>' +
+      '<p style="margin:8px 0 0;color:' + c.muted + ';font-size:13px">If this landed in spam, please ' +
+      'mark it “not spam” so the next one reaches you.</p>'));
+    preheader = 'You’re on the Fight the Algorithm list.';
   }
 
   if (parts.note) {
     text.push('A note from ' + curator + ':\n\n' + parts.note);
-    html.push('<h2 style="font-size:18px;margin:16px 0 8px">A note from ' + notifyEscape(curator) + '</h2>' +
-      '<div style="white-space:pre-wrap;line-height:1.5">' + notifyEscape(parts.note) + '</div>');
+    html.push(notifyHeading('A note from ' + curator, c.accent) +
+      notifyCard('<div style="white-space:pre-wrap;line-height:1.55">' + notifyEscape(parts.note) + '</div>'));
+    preheader = 'A note from ' + curator + '.';
   }
 
   if (parts.digest) {
     var d = parts.digest;
-    var section = function (title, list, leaving) {
+    var section = function (title, list, leaving, color) {
       if (!list.length) return;
       text.push(title + '\n' + list.map(function (s) {
         return '- ' + s.song + ' by ' + s.artist + ' (' + s.alias + ')' +
           (leaving && s.leavesOn ? ', leaves ' + notifyShortDate(s.leavesOn) : '') +
           (s.appleId ? '\n  ' + notifyAppleSongUrl(s.appleId) : '');
       }).join('\n'));
-      html.push('<h2 style="font-size:18px;margin:16px 0 8px">' + notifyEscape(title) + '</h2><ul style="padding-left:20px;margin:0">' +
-        list.map(function (s) {
-          var name = '<strong>' + notifyEscape(s.song) + '</strong>';
-          if (s.appleId) name = '<a href="' + notifyAppleSongUrl(s.appleId) + '">' + name + '</a>';
-          return '<li style="margin:4px 0">' + name + ' by ' + notifyEscape(s.artist) +
-            ' <span style="color:#666">(' + notifyEscape(s.alias) + ')</span>' +
-            (leaving && s.leavesOn ? ' <span style="color:#666">· leaves ' + notifyShortDate(s.leavesOn) + '</span>' : '') +
-            '</li>';
-        }).join('') + '</ul>');
+      html.push(notifyHeading(title, color) + list.map(function (s) {
+        return notifySongRow(s, leaving);
+      }).join(''));
     };
-    section('New on Active this week', d.added, false);
-    section('Leaving Active this week', d.leaving, true);
-    section('New holiday picks', d.holiday, false);
+    section('New on Active this week', d.added, false, c.accent);
+    section('Leaving Active this week', d.leaving, true, c.muted);
+    section('New holiday picks', d.holiday, false, c.holiday);
+    if (!parts.note) preheader = notifyDigestSummary(d) || preheader;
 
     var links = [];
     if (d.activePlaylist && d.activePlaylist.appleMusicUrl) links.push(['Active on Apple Music', d.activePlaylist.appleMusicUrl]);
     if (d.activePlaylist && d.activePlaylist.spotifyUrl) links.push(['Active on Spotify', d.activePlaylist.spotifyUrl]);
     if (links.length) {
       text.push(links.map(function (l) { return l[0] + ': ' + l[1]; }).join('\n'));
-      html.push('<p>' + links.map(function (l) {
-        return '<a href="' + notifyEscape(l[1]) + '">' + notifyEscape(l[0]) + '</a>';
-      }).join(' · ') + '</p>');
+      html.push('<div style="margin:24px 0 0">' + links.map(function (l) {
+        return notifyButton(l[0], l[1], false);
+      }).join(' ') + '</div>');
     }
   }
 
   text.push('Suggest a song or comment on a pick: ' + NOTIFY_APP_URL);
   text.push('Unsubscribe: ' + unsubscribeUrl);
-  html.push('<p><a href="' + NOTIFY_APP_URL + '">Suggest a song or comment on a pick →</a></p>');
-  html.push('<p style="color:#888;font-size:12px;margin-top:24px">You’re getting this because you ' +
-    'signed up for Fight the Algorithm emails. <a href="' + notifyEscape(unsubscribeUrl) +
-    '" style="color:#888">Unsubscribe</a> or change what you get under “Email updates” in the app.</p>');
+  html.push('<div style="margin:24px 0 0">' +
+    notifyButton('Suggest a song or comment on a pick →', NOTIFY_APP_URL, true) + '</div>');
+
+  var footer = 'You’re getting this because you signed up for Fight the Algorithm emails. ' +
+    '<a href="' + notifyEscape(unsubscribeUrl) + '" style="color:' + c.muted + ';text-decoration:underline">' +
+    'Unsubscribe</a> or change what you get under “Email updates” in the app.';
 
   return {
     subject: subject,
     text: text.join('\n\n'),
-    html: '<div style="font-family:-apple-system,Segoe UI,Helvetica,Arial,sans-serif;font-size:15px;color:#222;max-width:560px">' +
-      html.join('') + '</div>',
+    html: notifyHtmlPage(preheader, html.join(''), footer),
   };
 }
 
 function notifyConfirmMessage(confirmUrl) {
+  var c = NOTIFY_THEME;
   return {
     subject: 'Fight the Algorithm: confirm your email',
     text: 'Someone (hopefully you) asked for Fight the Algorithm emails at this address.\n\n' +
       'Confirm here: ' + confirmUrl + '\n\nIf it wasn’t you, ignore this email and nothing will be sent. ' +
       'If this landed in spam, please mark it “not spam” so the updates reach you.',
-    html: '<div style="font-family:-apple-system,Segoe UI,Helvetica,Arial,sans-serif;font-size:15px;color:#222;max-width:560px">' +
-      '<p>Someone (hopefully you) asked for Fight the Algorithm emails at this address.</p>' +
-      '<p><a href="' + notifyEscape(confirmUrl) + '"><strong>Confirm your email →</strong></a></p>' +
-      '<p style="color:#666">If it wasn’t you, ignore this email and nothing will be sent. If this landed ' +
-      'in spam, please mark it “not spam” so the updates reach you.</p></div>',
+    html: notifyHtmlPage(
+      'Confirm your email for Fight the Algorithm.',
+      notifyCard('<p style="margin:0 0 16px">Someone (hopefully you) asked for Fight the Algorithm ' +
+        'emails at this address.</p>' + notifyButton('Confirm your email →', confirmUrl, true)),
+      'If it wasn’t you, ignore this email and nothing will be sent. If this landed in spam, ' +
+        'please mark it “not spam” so the updates reach you.'),
   };
+}
+
+// ---------------------------------------------------------------------------
+// Email look (pure). Mirrors the app's dark theme (the :root colours in
+// src/styles.css). Inline styles and tables only: Gmail drops <style> blocks in
+// some clients, and Outlook ignores most CSS layout.
+// ---------------------------------------------------------------------------
+
+var NOTIFY_THEME = {
+  bg: '#12141d',        // --bg
+  surface: '#1c1f2b',   // --surface
+  raised: '#252938',    // --surface-raised
+  text: '#eceef4',      // --text
+  muted: '#9aa0b4',     // --text-muted
+  accent: '#f4b942',    // --accent
+  accentText: '#1a1405', // --accent-text
+  border: '#323649',    // --border
+  holiday: '#d63c3c',   // the holiday page's --accent
+  font: '-apple-system,BlinkMacSystemFont,\'Segoe UI\',Roboto,Helvetica,Arial,sans-serif',
+};
+
+/** The whole HTML document: dark page, app title and tagline, content, footer. */
+function notifyHtmlPage(preheader, contentHtml, footerHtml) {
+  var c = NOTIFY_THEME;
+  return '<!DOCTYPE html><html><head><meta charset="utf-8">' +
+    '<meta name="viewport" content="width=device-width,initial-scale=1">' +
+    '<meta name="color-scheme" content="dark"><meta name="supported-color-schemes" content="dark">' +
+    '</head><body style="margin:0;padding:0;background:' + c.bg + '">' +
+    // Preview text shown next to the subject in the inbox, hidden in the email itself.
+    (preheader ? '<div style="display:none;max-height:0;overflow:hidden;opacity:0">' +
+      notifyEscape(preheader) + '</div>' : '') +
+    '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="' + c.bg +
+    '" style="background:' + c.bg + '"><tr><td align="center" style="padding:24px 12px 40px">' +
+    '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" ' +
+    'style="max-width:560px;font-family:' + c.font + ';font-size:15px;line-height:1.5;color:' + c.text + '">' +
+    '<tr><td style="padding:0 4px 20px;border-bottom:1px solid ' + c.border + '">' +
+    '<a href="' + NOTIFY_APP_URL + '" style="color:' + c.text + ';text-decoration:none;font-size:24px;' +
+    'font-weight:700;letter-spacing:-0.02em">Fight the Algorithm</a>' +
+    // Must match the main edition's tagline in src/editions.js.
+    '<div style="color:' + c.muted + ';font-size:14px;margin-top:2px">Songs from friends, not the feed.</div>' +
+    '</td></tr>' +
+    '<tr><td style="padding:8px 4px 0">' + contentHtml + '</td></tr>' +
+    '<tr><td style="padding:32px 4px 0;color:' + c.muted + ';font-size:12px;line-height:1.5">' +
+    footerHtml + '</td></tr>' +
+    '</table></td></tr></table></body></html>';
+}
+
+function notifyHeading(title, color) {
+  return '<div style="margin:28px 0 10px;font-size:12px;font-weight:700;letter-spacing:0.08em;' +
+    'text-transform:uppercase;color:' + color + '">' + notifyEscape(title) + '</div>';
+}
+
+function notifyCard(innerHtml) {
+  var c = NOTIFY_THEME;
+  return '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="' +
+    c.surface + '" style="background:' + c.surface + ';border:1px solid ' + c.border +
+    ';border-radius:12px;margin:16px 0 0"><tr><td style="padding:16px 18px;color:' + c.text + '">' +
+    innerHtml + '</td></tr></table>';
+}
+
+/** One song, styled like the app's song cards: artwork, title, artist, the DJ. */
+function notifySongRow(s, leaving) {
+  var c = NOTIFY_THEME;
+  var url = s.appleId ? notifyAppleSongUrl(s.appleId) : '';
+  var title = '<span style="color:' + c.text + ';font-weight:600;font-size:16px">' + notifyEscape(s.song) + '</span>';
+  if (url) title = '<a href="' + url + '" style="color:' + c.text + ';text-decoration:none">' + title + '</a>';
+  var art = /^https:\/\//.test(s.artworkUrl || '')
+    ? '<img src="' + notifyEscape(s.artworkUrl) + '" width="56" height="56" alt="" ' +
+      'style="display:block;width:56px;height:56px;border-radius:6px;border:0">'
+    : '<div style="width:56px;height:56px;border-radius:6px;background:' + c.raised +
+      ';color:' + c.muted + ';font-size:22px;line-height:56px;text-align:center">♪</div>';
+  if (url) art = '<a href="' + url + '">' + art + '</a>';
+  var meta = 'from <span style="color:' + c.accent + '">' + notifyEscape(s.alias) + '</span>';
+  if (leaving && s.leavesOn) meta += ' · leaves ' + notifyShortDate(s.leavesOn);
+  if (url) meta += ' · <a href="' + url + '" style="color:' + c.muted + '">Apple Music</a>';
+  return '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="' +
+    c.surface + '" style="background:' + c.surface + ';border:1px solid ' + c.border +
+    ';border-radius:12px;margin:0 0 8px"><tr>' +
+    '<td width="56" valign="top" style="padding:12px 0 12px 12px;width:56px">' + art + '</td>' +
+    '<td valign="middle" style="padding:12px 14px">' + title +
+    '<div style="color:' + c.muted + ';font-size:14px">' + notifyEscape(s.artist) + '</div>' +
+    '<div style="color:' + c.muted + ';font-size:12px;margin-top:2px">' + meta + '</div>' +
+    '</td></tr></table>';
+}
+
+function notifyButton(label, href, primary) {
+  var c = NOTIFY_THEME;
+  var style = primary
+    ? 'background:' + c.accent + ';color:' + c.accentText + ';border:1px solid ' + c.accent
+    : 'background:' + c.raised + ';color:' + c.text + ';border:1px solid ' + c.border;
+  return '<a href="' + notifyEscape(href) + '" style="display:inline-block;margin:0 6px 8px 0;padding:9px 16px;' +
+    'border-radius:999px;font-weight:600;font-size:14px;text-decoration:none;' + style + '">' +
+    notifyEscape(label) + '</a>';
+}
+
+/** Inbox preview line for a digest. Plain words, no counts (product principle). */
+function notifyDigestSummary(d) {
+  var first = d.added[0] || d.holiday[0] || d.leaving[0];
+  if (!first) return '';
+  var lead = d.added[0] ? 'New on Active: ' : d.holiday[0] ? 'New holiday pick: ' : 'Last call on Active: ';
+  return lead + first.song + ' by ' + first.artist + '.';
 }
 
 function notifyAppleSongUrl(appleId) {
