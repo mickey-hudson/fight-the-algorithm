@@ -20,4 +20,4 @@ export const MONTHLY_NOTE_ENABLED = false;
 // Email updates (specs/004) are in a trial: only these people
 // see them in the app (DJ Chunk, the curator, and DJ Mildred). Set to null to show them to
 // everyone. Frontend-only: the backend accepts anyone's requests either way.
-export const NOTIFY_TESTER_IDS = [];
+export const NOTIFY_TESTER_IDS = null;
