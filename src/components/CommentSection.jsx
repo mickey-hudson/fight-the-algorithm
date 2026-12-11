@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import ConfirmButton from './ConfirmButton'
+import GrowingTextarea from './GrowingTextarea'
 import { isFlagged } from '../loaf'
 import { aliasOf } from '../users'
 
@@ -57,9 +58,9 @@ export default function CommentSection({
         />
       ))}
       <form onSubmit={handleSubmit} className="comment-composer">
-        <input
+        <GrowingTextarea
           value={text}
-          onChange={(e) => setText(e.target.value)}
+          onChange={setText}
           placeholder="Say something about this song…"
           maxLength={2000}
           aria-label="Add a comment"
@@ -139,9 +140,9 @@ function Comment({ comment, alias, isOwner, onEdit, onDelete, badgeIcons }) {
   if (editing) {
     return (
       <form onSubmit={handleSave} className="comment-form comment-edit">
-        <input
+        <GrowingTextarea
           value={draft}
-          onChange={(e) => setDraft(e.target.value)}
+          onChange={setDraft}
           maxLength={2000}
           aria-label="Edit comment"
           autoFocus
