@@ -124,6 +124,13 @@ textarea {
   resize: vertical;
 }
 
+/* Sized to its text by GrowingTextarea.jsx. */
+.growing-textarea {
+  display: block;
+  resize: none;
+  overflow: hidden;
+}
+
 button {
   font: inherit;
   cursor: pointer;
