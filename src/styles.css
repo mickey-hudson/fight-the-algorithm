@@ -848,6 +848,11 @@ body.theme-holiday #root {
   gap: 0.3rem;
 }
 
+.match-actions {
+  display: flex;
+  gap: 1rem;
+}
+
 .match-result {
   display: flex;
   align-items: center;

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import figrinIcon from '../assets/figrin-dan.png'
-import { searchSongs } from '../itunes'
+import { searchArtistCatalog, searchSongs } from '../itunes'
 
 const EMPTY = { song: '', artist: '', genre: '', notes: '' }
 
@@ -10,6 +10,10 @@ const CHECK_DELAY_MS = 600
 
 // Song characters needed before searching Apple Music.
 const MIN_SEARCH_LENGTH = 2
+
+// Results shown at first, and how many more each "Show more results" adds.
+const FIRST_RESULTS = 5
+const MORE_RESULTS = 10
 
 // Where the form is in picking the exact Apple Music track (specs/002):
 //   choosing  — showing search results; submitting needs a pick or "Can't find it"
@@ -60,9 +64,12 @@ export default function SongForm({
   // result for stale input is never shown: { key, match } once settled.
   const [dupResult, setDupResult] = useState(null)
   const [{ state: matchState, match }, setMatchInfo] = useState(() => initialMatch(initial))
-  // The latest Apple Music search: { term, results, error }. Kept while a newer
-  // search runs, so the list doesn't flicker on every keystroke.
+  // The latest Apple Music search: { term, results, shown, deep, error }. Kept while a
+  // newer search runs, so the list doesn't flicker on every keystroke. `shown` is how
+  // many results are on screen; `deep` is whether the artist's catalog was checked too.
   const [searchResult, setSearchResult] = useState(null)
+  // The search term whose artist catalog is being looked up, if any.
+  const [loadingMoreTerm, setLoadingMoreTerm] = useState('')
   const searchCache = useRef(new Map())
   // One shared player: starting a preview stops whichever was playing.
   const audioRef = useRef(null)
@@ -83,11 +90,19 @@ export default function SongForm({
     let cancelled = false
     const timer = setTimeout(() => {
       const cached = searchCache.current.get(searchTerm)
-      const search = cached ? Promise.resolve(cached) : searchSongs(searchTerm)
+      const search = cached
+        ? Promise.resolve(cached)
+        : searchSongs(searchTerm).then((results) => ({
+            term: searchTerm,
+            results,
+            shown: FIRST_RESULTS,
+            deep: false,
+            error: '',
+          }))
       search
-        .then((results) => {
-          searchCache.current.set(searchTerm, results)
-          if (!cancelled) setSearchResult({ term: searchTerm, results, error: '' })
+        .then((found) => {
+          searchCache.current.set(searchTerm, found)
+          if (!cancelled) setSearchResult(found)
         })
         .catch(
           (err) =>
@@ -95,6 +110,8 @@ export default function SongForm({
             setSearchResult((prev) => ({
               term: searchTerm,
               results: prev?.results || [],
+              shown: prev?.shown || FIRST_RESULTS,
+              deep: true,
               error: err.message || 'Search failed',
             }))
         )
@@ -130,6 +147,13 @@ export default function SongForm({
   const searching = Boolean(searchTerm) && searchResult?.term !== searchTerm
   // A broken search never blocks a suggestion: it's saved as unmatched instead.
   const searchFailed = matchState === 'choosing' && Boolean(searchResult?.error)
+  const visibleResults = searchResult?.results.slice(0, searchResult.shown) || []
+  const canShowMore =
+    Boolean(searchResult) &&
+    !searching &&
+    !searchFailed &&
+    (searchResult.results.length > searchResult.shown || (Boolean(artist) && !searchResult.deep))
+  const loadingMore = Boolean(searchResult) && loadingMoreTerm === searchResult.term
   const needsPick = matchState === 'choosing' && !searchFailed
 
   function set(key) {
@@ -171,6 +195,37 @@ export default function SongForm({
       genre: prev.genre.trim() ? prev.genre : result.genre.slice(0, 50),
     }))
     setMatchInfo({ state: 'matched', match: result })
+  }
+
+  // Reveals the next results. The first time, it also checks the artist's own catalog,
+  // whose matches go first: they're likelier than whatever search ranked this low.
+  async function showMore() {
+    const from = searchResult
+    let catalog = []
+    if (artist && !from.deep) {
+      setLoadingMoreTerm(from.term)
+      try {
+        catalog = await searchArtistCatalog(song, artist)
+      } catch {
+        // Still page through what search found; don't retry into a rate limit.
+      } finally {
+        setLoadingMoreTerm((term) => (term === from.term ? '' : term))
+      }
+    }
+    const onScreen = from.results.slice(0, from.shown)
+    const onScreenIds = new Set(onScreen.map((r) => r.appleId))
+    const added = catalog.filter((r) => !onScreenIds.has(r.appleId))
+    const addedIds = new Set(added.map((r) => r.appleId))
+    const rest = from.results.slice(from.shown).filter((r) => !addedIds.has(r.appleId))
+    const next = {
+      ...from,
+      results: [...onScreen, ...added, ...rest],
+      shown: onScreen.length + MORE_RESULTS,
+      deep: from.deep || Boolean(artist),
+    }
+    searchCache.current.set(from.term, next)
+    // Drop it if the song or artist was retyped meanwhile.
+    setSearchResult((current) => (current === from ? next : current))
   }
 
   function cantFindIt() {
@@ -262,9 +317,9 @@ export default function SongForm({
                       ? 'Keep typing to search Apple Music.'
                       : 'Searching Apple Music…'}
           </p>
-          {searchResult?.results.length > 0 && (
+          {visibleResults.length > 0 && (
             <ul className="match-results">
-              {searchResult.results.map((r) => (
+              {visibleResults.map((r) => (
                 <li key={r.appleId} className="match-result">
                   {r.previewUrl ? (
                     <button
@@ -298,9 +353,21 @@ export default function SongForm({
             </ul>
           )}
           {!searchFailed && (
-            <button type="button" className="link-button" onClick={cantFindIt}>
-              Can’t find it
-            </button>
+            <div className="match-actions">
+              {canShowMore && (
+                <button
+                  type="button"
+                  className="link-button"
+                  onClick={showMore}
+                  disabled={loadingMore}
+                >
+                  {loadingMore ? 'Looking deeper…' : 'Show more results'}
+                </button>
+              )}
+              <button type="button" className="link-button" onClick={cantFindIt}>
+                Can’t find it
+              </button>
+            </div>
           )}
         </div>
       )}

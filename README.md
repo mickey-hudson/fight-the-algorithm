@@ -18,7 +18,7 @@ shares song recommendations and comments on each other's picks.
 - **Song suggestions** — anyone can suggest a song (title, artist, genre, notes);
   only the person who suggested a song can edit or delete it. While typing, the form
   searches Apple Music (the iTunes Search API) and you pick the exact version, with a
-  30-second preview to tell versions apart, or choose "Can't find it". A pick fills in
+  30-second preview to tell versions apart, show more results, or choose "Can't find it". A pick fills in
   the canonical title/artist, stores the Apple Music track id (`appleId`), and puts the
   album artwork on the card. Cards have no links or previews: listening happens
   through the playlists. The curator alone sees an Apple Music link on matched cards
