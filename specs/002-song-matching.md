@@ -18,7 +18,12 @@ suggestion to the exact Apple Music track gives us:
 
 ## The iTunes Search API
 
-- `GET https://itunes.apple.com/search?term=<song artist>&entity=song&limit=5&country=us`
+- `GET https://itunes.apple.com/search?term=<song artist>&entity=song&limit=50&country=us`.
+  `offset` is ignored (checked Dec 11, 2026), so fetch 50 at once and page in the form.
+- Search leaves some songs out entirely: "Got You Right" by GoldFord isn't in any
+  search, at any depth. The artist's catalog does list it, via
+  `/search?term=<artist>&entity=musicArtist&limit=3` then
+  `/lookup?id=<artistIds>&entity=song&limit=200` (also CORS open).
 - Free, no auth, **CORS open** (`access-control-allow-origin: *`, checked Dec 4,
   2026), so the browser calls it directly. The rate limit is about **20 calls/min per IP**.
 - Fields we use from each `results[]` item: `trackId`, `trackName`, `artistName`,
@@ -33,9 +38,14 @@ suggestion to the exact Apple Music track gives us:
    600 ms debounce (`CHECK_DELAY_MS`), once Song has at least 2 characters, search
    with `term = song + ' ' + artist`. Keep earlier results visible while a new search
    runs, and cache results per term for the life of the form.
-2. Show up to **5 matches** under the inputs: artwork thumbnail, title, artist, album,
+2. Show the first **5 matches** under the inputs: artwork thumbnail, title, artist, album,
    and a ▶ button that plays `previewUrl` in a single shared `<audio>` element
    (starting one preview stops the other; never autoplay).
+   **Show more results** reveals 10 more per click. With an Artist typed, the first
+   click also looks up the top 3 matching artists' catalogs and puts songs whose title
+   contains the typed one (exact titles first) ahead of the remaining search results.
+   That's on click, not on every search, to stay under the rate limit. If the lookup
+   fails, the plain results still page. The button goes away when nothing is left.
 3. The user **picks one**. The form then:
    - replaces Song and Artist with `trackName` / `artistName` and shows the pick as a
      compact "matched" row (artwork + names) with a **Change** link that reopens the
@@ -122,8 +132,10 @@ New Songs columns, appended after `pushedAt` (shared by ChristmasSongs):
 
 ## Verification (mock mode, `/verify`)
 
-- [x] Typing "bat out of hell" / "meat loaf" shows ≤5 results with artwork; ▶ plays a
+- [x] Typing "bat out of hell" / "meat loaf" shows 5 results with artwork; ▶ plays a
   preview and a second ▶ stops the first.
+- [x] "Got You Right" / "Goldford": Show more results surfaces the GoldFord track, and
+  picking it saves as matched.
 - [x] Picking a result rewrites Song/Artist to the canonical names, fills an empty
   Genre, and saves `appleId`, `artworkUrl`, `matchStatus = matched`.
 - [x] "Can't find it" saves `matchStatus = unmatched` with blank `appleId`.
