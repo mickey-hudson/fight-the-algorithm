@@ -51,14 +51,14 @@
  *
  * Songs.appleState / Playlists.appleLibraryId are the Apple Music push
  * (specs/003, client in AppleMusic.gs). When the curator marks a song added,
- * the backend adds it to the Apple playlists for its month (createdAt, script
- * timezone), all, and active, found by each row's appleLibraryId (p.xxxx, the
+ * the backend adds it to the Apple playlists for its month and its year (createdAt,
+ * script timezone; the year's is all-YYYY, specs/005), all, and active, found by each row's appleLibraryId (p.xxxx, the
  * library id, not the share link). Holiday songs (ChristmasSongs) go only on
- * their year's christmas-YYYY playlist (target 'holiday'), never month, all or
- * active. appleState is blank (not attempted: no
+ * their year's christmas-YYYY playlist (target 'holiday'), never month, year, all
+ * or active. appleState is blank (not attempted: no
  * APPLE_MUSIC_USER_TOKEN, or not marked), 'pushed', 'manual' (no appleId, so the
  * curator adds it by hand), or 'failed:<targets>:<reason>' where <targets> are
- * the playlists still missing the song (month, all, active or holiday), so a
+ * the playlists still missing the song (month, year, all, active or holiday), so a
  * retry adds only those. Apple failing never stops the mark itself. rotateActive(), a daily
  * trigger set up by installTriggers(), removes songs from the Apple Active
  * playlist ACTIVE_DAYS after pushedAt, and retries failed pushes on both tabs.
@@ -76,7 +76,8 @@
  * UUIDs, so they never collide.
  *
  * Playlists: one row per monthly playlist (month = YYYY-MM, e.g. 2026-07)
- * plus one row with month = all for the master playlist, one row with
+ * plus one row with month = all for the master playlist, one row per year for that
+ * year's "All" playlist (month = all-YYYY, e.g. all-2026), one row with
  * month = active for the rolling Active playlist, and one row per
  * year for the holiday playlist (month = christmas-YYYY, e.g. christmas-2026). Leave a URL cell
  * blank if that platform has no playlist. The curator (ADMIN_USER_ID) sets
@@ -135,9 +136,11 @@ var ADMIN_USER_ID = '70327eee-132f-4381-8aac-aaec1effa461';
 var ACTIVE_DAYS = 30;
 
 // Playlists.month is YYYY-MM, the literal "all" for the master playlist,
+// all-YYYY for the playlist of everything suggested that year (specs/005),
 // "active" for the rolling Active playlist, or christmas-YYYY for that year's
 // holiday playlist.
 var MONTH_PATTERN = /^\d{4}-\d{2}$/;
+var ALL_YEAR_PATTERN = /^all-\d{4}$/;
 var CHRISTMAS_PLAYLIST_PATTERN = /^christmas-\d{4}$/;
 
 /** Run this once from the editor to create the tabs with headers. */
@@ -407,9 +410,10 @@ function setInPlaylists(body) {
 // ---------------------------------------------------------------- Apple Music (specs/003)
 
 // The playlists a song goes on. 'month' is the playlist of the song's createdAt
-// month (script timezone), 'holiday' the christmas-YYYY playlist of its createdAt
-// year; the others are the Playlists rows of the same name.
-var APPLE_TARGETS = ['month', 'all', 'active'];
+// month (script timezone), 'year' the all-YYYY playlist of its createdAt year
+// (specs/005), 'holiday' the christmas-YYYY playlist of that year; the others are
+// the Playlists rows of the same name.
+var APPLE_TARGETS = ['month', 'year', 'all', 'active'];
 var APPLE_HOLIDAY_TARGETS = ['holiday'];
 
 // Holiday songs go on their year's holiday playlist only (specs/003).
@@ -471,11 +475,18 @@ function applePushLocked(sheetName, songId, targets) {
 
   var stillMissing = [];
   var reason = '';
+  // Playlist id → its add's result, so two rows pointing at the same Apple playlist
+  // (e.g. all and all-2026) don't put the song on it twice.
+  var addedTo = {};
   targets.forEach(function (target) {
     // A dead token fails every target, slowly (each try re-fetches the web token).
     if (/^HTTP 40[13]$/.test(reason)) return stillMissing.push(target);
     var playlist = appleTargetPlaylist(target, song, true);
-    var added = playlist.ok ? appleAddTrack(playlist.id, song.appleId, playlist.isNew) : playlist;
+    var added = playlist;
+    if (playlist.ok) {
+      added = addedTo[playlist.id] || appleAddTrack(playlist.id, song.appleId, playlist.isNew);
+      addedTo[playlist.id] = added;
+    }
     if (!added.ok) {
       stillMissing.push(target);
       if (!reason) reason = added.reason;
@@ -509,21 +520,25 @@ function appleUnpush(sheetName, songId) {
 }
 
 // { ok, id, isNew } for a target's Apple playlist, or { ok: false, reason }.
-// With create, a month with no appleLibraryId gets a new "FTA <Mon YYYY>"
-// playlist, saved to its Playlists row (created with blank links if missing).
+// With create, a month or year with no appleLibraryId gets a new "FTA <Mon YYYY>"
+// or "FTA All <YYYY>" playlist, saved to its Playlists row (created with blank
+// links if missing).
 // all, active and holiday playlists are never created: the curator picks those.
 function appleTargetPlaylist(target, song, create) {
   var tz = Session.getScriptTimeZone();
   var created = new Date(song.createdAt);
   var key =
     target === 'month' ? Utilities.formatDate(created, tz, 'yyyy-MM')
+    : target === 'year' ? 'all-' + Utilities.formatDate(created, tz, 'yyyy')
     : target === 'holiday' ? 'christmas-' + Utilities.formatDate(created, tz, 'yyyy')
     : target;
   var row = findPlaylistRow(key);
   if (row && row.record.appleLibraryId) return { ok: true, id: row.record.appleLibraryId, isNew: false };
-  if (!create || target !== 'month') return { ok: false, reason: 'No Apple playlist set for ' + key };
+  if (!create || (target !== 'month' && target !== 'year')) return { ok: false, reason: 'No Apple playlist set for ' + key };
 
-  var made = appleCreatePlaylist('FTA ' + Utilities.formatDate(created, tz, 'MMM yyyy'));
+  var made = appleCreatePlaylist(target === 'year'
+    ? 'FTA All ' + Utilities.formatDate(created, tz, 'yyyy')
+    : 'FTA ' + Utilities.formatDate(created, tz, 'MMM yyyy'));
   if (!made.ok) return made;
   withSheetLock(function () {
     var current = findPlaylistRow(key);
@@ -558,7 +573,7 @@ function appleFailedState(targets, reason) {
 
 // The targets still missing a song in failed:<targets>:<reason> state, or null.
 // Only targets valid for the song's tab count, so a holiday song never retries
-// onto month, all or active.
+// onto month, year, all or active.
 function appleFailedTargets(state, sheetName) {
   var m = /^failed:([a-z,]+):/.exec(String(state || ''));
   if (!m) return null;
@@ -569,7 +584,7 @@ function appleFailedTargets(state, sheetName) {
 
 /**
  * Daily (see installTriggers): takes songs off the Apple Active playlist once
- * they've been on Active for ACTIVE_DAYS (they stay on their month and all), then
+ * they've been on Active for ACTIVE_DAYS (they stay on their month, year and all), then
  * retries every failed push. Only removes tracks whose catalog id belongs to an
  * app song that's no longer on Active, so anything Chuck added by hand stays.
  * Holiday songs are never on Active; their failed pushes are retried too.
@@ -693,9 +708,10 @@ function setPlaylistLinks(body) {
     month !== 'all' &&
     month !== 'active' &&
     !MONTH_PATTERN.test(month) &&
+    !ALL_YEAR_PATTERN.test(month) &&
     !CHRISTMAS_PLAYLIST_PATTERN.test(month)
   ) {
-    return { error: 'Month must be "all", "active", YYYY-MM, or christmas-YYYY' };
+    return { error: 'Month must be "all", "active", YYYY-MM, all-YYYY, or christmas-YYYY' };
   }
 
   // An older frontend doesn't send appleLibraryId: keep the stored one then.
@@ -1052,7 +1068,7 @@ function backfillPushedAt() {
  * One-time Apple catch-up (specs/003) for songs marked before the Apple push went
  * live: they're on the app's Active list (pushedAt within ACTIVE_DAYS) with a
  * blank appleState, so they never reached the Apple playlists the app manages.
- * For each, adds it to its month, all and active playlists where it isn't
+ * For each, adds it to its month, year, all and active playlists where it isn't
  * already (the curator added some by hand, and Apple allows duplicates), then
  * sets appleState. pushedAt is never touched, so each song still rolls off
  * Active on its original date (rotateActive does that on Apple too).
@@ -1150,6 +1166,111 @@ function backfillApplePushRun(dryRun) {
       return candidates.length + ' song(s): ' + counts.pushed + ' pushed, ' + counts.manual +
         ' manual, ' + counts.failed + ' failed, ' + counts.blank + ' left blank; ' +
         counts.added + ' playlist add(s)' + (dryRun ? ' would be made' : '');
+    },
+    function () {
+      return 'skipped: another Apple update was running';
+    }
+  );
+  Logger.log('%s: %s', tag, summary);
+}
+
+/**
+ * One-time (specs/005): fills the All 2026 Apple playlist by copying the master
+ * (all) playlist's tracks. It copies instead of pushing the Songs rows because
+ * most 2026 songs have no appleId; every song in the app so far is from 2026, so
+ * the master playlist is the 2026 list. Tracks that belong only to songs from
+ * another year are skipped, in case this runs after January 1.
+ *
+ * Uses the playlist picked for all-2026 in the app, or creates "FTA All 2026".
+ * Never changes the master playlist or any Songs row. Run seedAll2026DryRun
+ * first: it logs what would be copied and writes nothing. Only adds what's
+ * missing, so it's safe to re-run (after a failure, or to check nothing is left),
+ * but wait a minute first: Apple's reads can lag its writes.
+ */
+function seedAll2026DryRun() {
+  seedAllYearRun('2026', true);
+}
+
+function seedAll2026() {
+  seedAllYearRun('2026', false);
+}
+
+function seedAllYearRun(year, dryRun) {
+  var tag = 'seedAll' + year + (dryRun ? ' (dry run)' : '');
+  if (!appleConfigured()) {
+    Logger.log('%s: no APPLE_MUSIC_USER_TOKEN; nothing to do', tag);
+    return;
+  }
+  var summary = withAppleLock(
+    function () {
+      var master = findPlaylistRow('all');
+      var masterId = master && master.record.appleLibraryId;
+      if (!masterId) return 'no Apple playlist set for all';
+      var source = appleReadTracks(masterId);
+      if (!source.ok) return 'could not read the master playlist (' + source.reason + ')';
+
+      // appleId → suggested in this year? (true if any song with that id was)
+      var tz = Session.getScriptTimeZone();
+      var inYear = {};
+      readAll(SONGS_SHEET, SONGS_HEADERS).forEach(function (s) {
+        if (!/^\d+$/.test(s.appleId)) return;
+        var match = Utilities.formatDate(new Date(s.createdAt), tz, 'yyyy') === year;
+        inYear[s.appleId] = inYear[s.appleId] || match;
+      });
+
+      // Mid-year, so the timezone can't move it into another year.
+      var target = appleTargetPlaylist('year', { createdAt: year + '-07-01T12:00:00.000Z' }, !dryRun);
+      if (!target.ok && !dryRun) return 'could not create the playlist (' + target.reason + ')';
+      if (target.id === masterId) {
+        return 'all-' + year + ' and all are the same Apple playlist: pick a separate one for All ' + year;
+      }
+      var present = {};
+      if (target.ok && !target.isNew) {
+        var existing = appleReadTracks(target.id);
+        if (!existing.ok) return 'could not read All ' + year + ' (' + existing.reason + ')';
+        existing.tracks.forEach(function (t) { present[t.catalogId] = true; });
+      }
+
+      var names = {}, toAdd = [], already = 0, otherYear = 0, byHand = 0;
+      source.tracks.forEach(function (t) {
+        if (!t.catalogId) {
+          byHand++;
+          Logger.log('%s: not in the Apple Music catalog, add by hand: %s', tag, t.name);
+        } else if (inYear[t.catalogId] === false) {
+          otherYear++;
+        } else if (present[t.catalogId]) {
+          already++;
+        } else {
+          present[t.catalogId] = true; // a repeat on the master is copied once
+          names[t.catalogId] = t.name;
+          toAdd.push(t.catalogId);
+        }
+      });
+
+      var added = 0, failure = '';
+      for (var i = 0; !dryRun && i < toAdd.length; i += APPLE_ADD_BATCH) {
+        var batch = toAdd.slice(i, i + APPLE_ADD_BATCH);
+        var res = appleAddTracks(target.id, batch, target.isNew && i === 0);
+        if (res.ok) {
+          added += batch.length;
+          continue;
+        }
+        // Apple refused the request itself (not the token, a rate limit or an
+        // outage): perhaps one track has left the catalog, so go one by one.
+        if (res.code < 400 || res.code >= 500 || [401, 403, 429].indexOf(res.code) !== -1) {
+          failure = res.reason;
+          break;
+        }
+        batch.forEach(function (id) {
+          if (appleAddTracks(target.id, [id], false).ok) added++;
+          else Logger.log('%s: Apple refused, add by hand: %s', tag, names[id]);
+        });
+      }
+      return source.tracks.length + ' track(s) on the master playlist: ' +
+        (dryRun ? toAdd.length + ' would be copied' : added + ' of ' + toAdd.length + ' copied') +
+        ', ' + already + ' already there or repeated, ' + otherYear + ' from another year, ' +
+        byHand + ' to add by hand' +
+        (failure ? '; STOPPED (' + failure + '): wait a minute and run it again' : '');
     },
     function () {
       return 'skipped: another Apple update was running';

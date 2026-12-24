@@ -41,11 +41,25 @@ export function activeDaysLeft(song, now = new Date()) {
   return until ? Math.max(0, Math.ceil((until - now) / DAY_MS)) : 0
 }
 
-// Whether a song belongs in a crate: 'all', 'active', or a crateKey value
+// The main page's "All <year>" crates (specs/005), keyed all-YYYY: every song
+// suggested that year. The key is also its Playlists row's month value; must match
+// ALL_YEAR_PATTERN in apps-script/Code.gs.
+export function allYearKey(value) {
+  const key = monthKey(value)
+  return key && `all-${key.slice(0, 4)}`
+}
+
+// The year in an all-YYYY key, or '' for any other crate.
+export function allYearOf(crate) {
+  return /^all-(\d{4})$/.exec(crate)?.[1] || ''
+}
+
+// Whether a song belongs in a crate: 'all', 'active', all-YYYY, or a crateKey value
 // (a month on the main page, a year on the holiday page).
 export function inCrate(song, crate, crateKey = monthKey, now = new Date()) {
   if (crate === 'all') return true
   if (crate === ACTIVE) return isActive(song, now)
+  if (allYearOf(crate)) return allYearKey(song.createdAt) === crate
   return crateKey(song.createdAt) === crate
 }
 
@@ -64,12 +78,12 @@ export function isHolidaySeason(now = new Date()) {
 
 // Sheets sometimes turns a typed "2026-07" into a real date, which the backend
 // serializes as an ISO string — normalize either form to a month key.
-// Holiday playlist keys (christmas-YYYY) pass through as-is.
+// Yearly (all-YYYY) and holiday (christmas-YYYY) playlist keys pass through as-is.
 export function normalizeMonth(value) {
   const v = String(value || '').trim()
   if (v.toLowerCase() === 'all') return 'all'
   if (v.toLowerCase() === ACTIVE) return ACTIVE
-  if (/^christmas-\d{4}$/i.test(v)) return v.toLowerCase()
+  if (/^(all|christmas)-\d{4}$/i.test(v)) return v.toLowerCase()
   if (/^\d{4}-\d{2}$/.test(v)) return v
   return monthKey(v)
 }

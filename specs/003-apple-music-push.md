@@ -2,6 +2,8 @@
 
 **Status:** Done for the main page (live Dec 5, 2026); holiday push implemented (rollout pending)
 **Depends on:** 001 (`pushedAt`, the Active crate), 002 (`appleId` on songs)
+**Extended by:** 005, which adds a fourth target, `year` (the All \<year\> playlist). Where
+this spec says three playlists, it's now four.
 
 ## Why
 

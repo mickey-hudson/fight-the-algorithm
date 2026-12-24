@@ -26,8 +26,8 @@ shares song recommendations and comments on each other's picks.
 - **Repeat check** — the form warns when a song was already suggested: same Apple
   Music track, or the same title and artist however it's spelled.
 - **Comments** — comment on each other's picks; same creator-only edit/delete rule.
-- **Monthly crates** — a pill strip filters suggestions by month, plus an "All" view;
-  genre and recommender filters within a month.
+- **Monthly crates** — a pill strip filters suggestions by month, plus one
+  view per year ("All 2026") and an "All" view; genre and recommender filters within each.
 - **Active** — the first pill and the default view: a rolling list of songs added to
   the playlists in the last 30 days, newest first, each showing how many days it has
   left. A song joins when the curator marks it as in the playlists (stamping
@@ -43,11 +43,11 @@ shares song recommendations and comments on each other's picks.
   comment). Newest first with a shuffle button, because order means nothing. Derived
   on the client from data already fetched — no backend involvement.
 - **Playlist links** — a links row under the month pills points to that month's
-  Spotify / Apple Music playlist ("All" shows the master playlist, "Active" the
-  rolling one). Links live in the
+  Spotify / Apple Music playlist ("All" shows the master playlist, "All 2026"
+  that year's, "Active" the rolling one). Links live in the
   hand-maintained **Playlists** sheet tab; months without a row simply show no links.
 - **Apple Music push** — when the curator clicks "Add to playlists", the backend adds
-  the song to that month's, the master and the Active Apple Music playlists itself,
+  the song to that month's, that year's, the master and the Active Apple Music playlists itself,
   and a daily job takes it off Active after 30 days (`specs/003`, via the Apple Music
   web player's unofficial API and the curator's own token). If Apple fails, the song
   is still marked and its card says to retry or add it by hand. Spotify stays manual.
@@ -115,5 +115,6 @@ as an archive.
 The first three tabs are written by the app. **Playlists** is maintained by hand
 (whoever curates the playlists): one row per monthly playlist with `month` as
 `YYYY-MM` (e.g. `2026-07`), plus one row with `month` = `all` for the master
-playlist of every song and one with `month` = `active` for the rolling Active
+playlist of every song, one per year with `month` = `all-YYYY` (e.g. `all-2026`) for
+that year's songs, and one with `month` = `active` for the rolling Active
 playlist. Leave a URL cell blank if that platform has no playlist.

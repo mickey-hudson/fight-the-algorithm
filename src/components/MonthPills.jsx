@@ -1,7 +1,8 @@
 import { ACTIVE } from '../months'
 
 // activeCount is null on pages without the rolling Active list (the holiday page).
-export default function MonthPills({ months, total, activeCount = null, selected, onSelect }) {
+// years are the "All <year>" pills, empty on the holiday page.
+export default function MonthPills({ months, years = [], total, activeCount = null, selected, onSelect }) {
   return (
     <div className="month-pills" role="tablist" aria-label="Filter by month">
       {activeCount !== null && (
@@ -12,7 +13,7 @@ export default function MonthPills({ months, total, activeCount = null, selected
           onClick={() => onSelect(ACTIVE)}
         />
       )}
-      {months.map((m) => (
+      {[...months, ...years].map((m) => (
         <Pill
           key={m.key}
           label={m.label}

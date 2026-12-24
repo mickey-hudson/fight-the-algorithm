@@ -5,7 +5,7 @@ import LoafLog from './LoafLog'
 import PlaylistLinks from './PlaylistLinks'
 import PlaylistLinksAdmin from './PlaylistLinksAdmin'
 import { aliasOf } from '../users'
-import { ACTIVE, inCrate, isActive } from '../months'
+import { ACTIVE, allYearKey, inCrate, isActive } from '../months'
 
 export default function SongList({
   edition,
@@ -42,18 +42,18 @@ export default function SongList({
   const { crateKey, crateLabel } = edition
 
   // Crates are months on the main page and years on the holiday page.
-  const months = useMemo(() => {
-    const seed = edition.seedCrate()
-    const counts = new Map(seed ? [[seed, 0]] : [])
-    for (const s of songs) {
-      const key = crateKey(s.createdAt)
-      if (key) counts.set(key, (counts.get(key) || 0) + 1)
-    }
-    return [...counts.keys()]
-      .sort()
-      .reverse()
-      .map((key) => ({ key, label: crateLabel(key), count: counts.get(key) }))
-  }, [songs, edition, crateKey, crateLabel])
+  const months = useMemo(
+    () => cratePills(songs, crateKey, crateLabel, edition.seedCrate()),
+    [songs, edition, crateKey, crateLabel]
+  )
+  // Like the current month, the current year always shows, even when it's empty.
+  const years = useMemo(
+    () =>
+      edition.hasAllYears
+        ? cratePills(songs, allYearKey, crateLabel, allYearKey(new Date()))
+        : [],
+    [songs, edition, crateLabel]
+  )
 
   const activeCount = useMemo(
     () => (edition.hasActive ? songs.filter((s) => isActive(s)).length : null),
@@ -93,6 +93,7 @@ export default function SongList({
     <section>
       <MonthPills
         months={months}
+        years={years}
         total={songs.length}
         activeCount={activeCount}
         selected={month}
@@ -211,6 +212,19 @@ export default function SongList({
       )}
     </section>
   )
+}
+
+// One pill per crate that has songs, newest first. seed is a crate to show even when empty.
+function cratePills(songs, keyOf, labelOf, seed) {
+  const counts = new Map(seed ? [[seed, 0]] : [])
+  for (const s of songs) {
+    const key = keyOf(s.createdAt)
+    if (key) counts.set(key, (counts.get(key) || 0) + 1)
+  }
+  return [...counts.keys()]
+    .sort()
+    .reverse()
+    .map((key) => ({ key, label: labelOf(key), count: counts.get(key) }))
 }
 
 function sortDate(song, onActive) {
