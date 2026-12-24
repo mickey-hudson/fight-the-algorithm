@@ -30,6 +30,8 @@ var APPLE_TOKEN_REFRESH_SECONDS = 15 * 24 * 60 * 60;
 // A brand-new playlist can take a few seconds before it accepts adds.
 var APPLE_NEW_PLAYLIST_ATTEMPTS = 5;
 var APPLE_NEW_PLAYLIST_PAUSE_MS = 5000;
+// Songs per request when copying a whole playlist (seedAllYearRun in Code.gs).
+var APPLE_ADD_BATCH = 25;
 
 function appleUserToken() {
   return PropertiesService.getScriptProperties().getProperty('APPLE_MUSIC_USER_TOKEN') || '';
@@ -193,20 +195,25 @@ function appleCreatePlaylist(name) {
  * a few times, for a playlist created moments ago that isn't ready yet.
  */
 function appleAddTrack(playlistId, appleId, newPlaylist) {
+  return appleAddTracks(playlistId, [appleId], newPlaylist);
+}
+
+/** appleAddTrack for several songs in one request, in order: { ok, code, reason }. */
+function appleAddTracks(playlistId, appleIds, newPlaylist) {
   var attempts = newPlaylist ? APPLE_NEW_PLAYLIST_ATTEMPTS : 1;
   var res;
   for (var i = 1; i <= attempts; i++) {
     res = appleRequest('post', '/me/library/playlists/' + playlistId + '/tracks', {
-      data: [{ id: String(appleId), type: 'songs' }],
+      data: appleIds.map(function (id) { return { id: String(id), type: 'songs' }; }),
     });
     if (res.ok || res.code === 401 || res.code === 403) break;
     if (i < attempts) Utilities.sleep(APPLE_NEW_PLAYLIST_PAUSE_MS);
   }
-  return { ok: res.ok, reason: res.reason };
+  return { ok: res.ok, code: res.code, reason: res.reason };
 }
 
 /**
- * Every entry on a library playlist: { ok, tracks: [{entryId, catalogId}] } or
+ * Every entry on a library playlist: { ok, tracks: [{entryId, catalogId, name}] } or
  * { ok: false, reason }. A 404 is an empty playlist.
  */
 function appleReadTracks(playlistId) {
@@ -217,8 +224,13 @@ function appleReadTracks(playlistId) {
     if (res.code === 404) break;
     if (!res.ok) return { ok: false, reason: res.reason };
     ((res.json && res.json.data) || []).forEach(function (t) {
-      var pp = (t.attributes || {}).playParams || {};
-      out.push({ entryId: t.id, catalogId: pp.catalogId ? String(pp.catalogId) : '' });
+      var a = t.attributes || {};
+      var pp = a.playParams || {};
+      out.push({
+        entryId: t.id,
+        catalogId: pp.catalogId ? String(pp.catalogId) : '',
+        name: (a.name || '?') + ' by ' + (a.artistName || '?'),
+      });
     });
     path = appleNextPath(res.json);
   }

@@ -17,7 +17,7 @@ description: How to run and verify fight-the-algorithm changes in a real browser
 
 - Use the claude-in-chrome tools against the localhost URL.
 - Skip the identity gate and reset to seed data in one shot:
-  `localStorage.removeItem('fta-mock-data-v8'); localStorage.setItem('fta-user-id','seed-u1'); location.reload()`
+  `localStorage.removeItem('fta-mock-data-v9'); localStorage.setItem('fta-user-id','seed-u1'); location.reload()`
   (seed-u1 = Sam aka DJ Samwise, who is also an admin in mock mode — see
   `ADMIN_USER_IDS` in `src/config.js` — so the playlist toggle shows; use seed-u2
   to see a non-admin. Or clear `fta-user-id` to exercise the picker.)
@@ -27,7 +27,8 @@ description: How to run and verify fight-the-algorithm changes in a real browser
   first seed load for the rolling **Active** list (the main page's default pill):
   Espresso and Archangel (pushed 1 and 29 days ago, on Active), Maps and Harvest Moon
   (pushed 31 and 40 days ago, rolled off), and Glue (suggested yesterday,
-  `inPlaylists: 'false'`, not on Active). Apple Music matching (specs/002): Pink Pony
+  `inPlaylists: 'false'`, not on Active). Dreams (Dec 2025) is on All and All 2025 but
+  not All 2026 (specs/005). Apple Music matching (specs/002): Pink Pony
   Club, Paranoid Android, Espresso, Archangel and Christmas Wrapping are `matched` (real
   `appleId` / artwork), Glue is `unmatched`, the rest are legacy (blank). The song form
   calls the real iTunes Search API even in mock mode. Holiday page (`christmasSongs`):
@@ -38,7 +39,7 @@ description: How to run and verify fight-the-algorithm changes in a real browser
   produce, the admin banner (expired) and the playlist picker in "Edit … playlist
   links" (fails to load unless ok). Seeded states: Espresso `pushed`, Archangel
   `failed:all,active:HTTP 429`, Maps `manual`, Christmas Wrapping `pushed`; the `all`,
-  `active` and `christmas-2025` playlist rows have an `appleLibraryId`. Holiday songs
+  `all-2026`, `active` and `christmas-2025` playlist rows have an `appleLibraryId`. Holiday songs
   push to the `holiday` target only.
 - Email notifications (specs/004), mocked in `src/mockNotify.js` under its own key
   `fta-mock-notify-v1` (seed: one hand-seeded row, `loaf@example.com`, confirmed, not
@@ -52,13 +53,13 @@ description: How to run and verify fight-the-algorithm changes in a real browser
   Thanksgiving through Dec 31. To test them at another time, run
   this before the app script loads (or stub `isHolidaySeason` in `src/months.js`
   temporarily): override `Date` so it falls in that window.
-- To test volume behavior, write a custom `fta-mock-data-v8` blob to localStorage
+- To test volume behavior, write a custom `fta-mock-data-v9` blob to localStorage
   and reload (shape: `{ users, songs, christmasSongs, comments, playlists }`; comments carry
   boolean `loaf` / `firstTimer` badge flags — see `MOCK_SEED`).
 
 ## Cleanup
 
-- `['fta-mock-data-v8','fta-mock-apple','fta-user-id','fta-mock-notify-v1','fta-mock-outbox','fta-mock-today'].forEach(k => localStorage.removeItem(k))`
+- `['fta-mock-data-v9','fta-mock-apple','fta-user-id','fta-mock-notify-v1','fta-mock-outbox','fta-mock-today'].forEach(k => localStorage.removeItem(k))`
 - Kill the vite process, restore `src/config.js`, confirm with `git status` that
   only intended files are dirty.
 

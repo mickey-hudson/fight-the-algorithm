@@ -1,8 +1,8 @@
 import { normalizeMonth } from '../months'
 
 // Playlists come from the Playlists sheet tab: one row per month (YYYY-MM),
-// an "all" row for the master playlist of every song, and one christmas-YYYY
-// row per holiday edition. The curator can set these from the app (see
+// an "all" row for the master playlist of every song, one all-YYYY row per year,
+// and one christmas-YYYY row per holiday edition. The curator can set these from the app (see
 // PlaylistLinksAdmin) or edit the sheet directly. playlistKey is the row's
 // month value; label is how to describe it ("Jul 2026 playlist").
 

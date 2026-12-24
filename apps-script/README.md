@@ -118,7 +118,7 @@ blank: no match, and no "no Apple match" note either.
 ## Apple Music push (appleState, appleLibraryId)
 
 When the curator marks a song as added, the backend adds it to the Apple Music
-playlists for its month, `all` and `active`, through the music.apple.com web
+playlists for its month, its year (`all-YYYY`), `all` and `active`, through the music.apple.com web
 player's own (unofficial) API with the curator's token. The client is
 [`AppleMusic.gs`](./AppleMusic.gs), a second file in the same Apps Script project;
 the full design is in `specs/003-apple-music-push.md`.
@@ -126,7 +126,8 @@ the full design is in `specs/003-apple-music-push.md`.
 - **Playlists.appleLibraryId** is the Apple *library* playlist id (`p.xxxx`, not
   the share link) for each row. The curator picks it in the app ("Edit … playlist
   links" → Apple Music playlist). A month with none gets a new playlist named
-  "FTA Mon YYYY" the first time a song from it is pushed.
+  "FTA Mon YYYY" the first time a song from it is pushed, and a year with none gets
+  "FTA All YYYY".
 - **Songs.appleState** is blank (not attempted), `pushed`, `manual` (no `appleId`:
   add by hand), or `failed:<targets>:<reason>` (the playlists still missing it; the
   card has a Retry link, and the daily job retries too).
@@ -134,7 +135,7 @@ the full design is in `specs/003-apple-music-push.md`.
   days after `pushedAt`, leaves tracks the app doesn't know (hand adds) alone, then
   retries failed pushes.
 - **Holiday songs** (ChristmasSongs) go only on their year's `christmas-YYYY`
-  playlist (`appleState` target `holiday`), never a month, `all` or `active`. That
+  playlist (`appleState` target `holiday`), never a month, a year, `all` or `active`. That
   playlist is never created automatically: pick it on the holiday page.
 - **Script Properties** (Project Settings → Script Properties):
   `APPLE_MUSIC_USER_TOKEN` is the curator's `media-user-token` cookie from
@@ -157,11 +158,28 @@ Adding this to an existing sheet:
 6. Songs marked before this went live are on the app's Active list but have a
    blank `appleState`, so they never reached the Apple playlists. Run
    **`backfillApplePushDryRun`** and read the log, then **`backfillApplePush`**.
-   It adds each one to its month, `all` and `active` playlists where it isn't
+   It adds each one to its month, year, `all` and `active` playlists where it isn't
    already, sets `appleState`, and leaves `pushedAt` alone (so it still rolls off
    Active on its original date). A song whose month has no Apple playlist set is
    left blank and logged: set the playlist in the app and run it again. Safe to
    re-run.
+
+## Yearly playlists (all-YYYY)
+
+`specs/005`. Each year has an "All" playlist of the songs suggested that year, keyed
+`all-YYYY` in **Playlists**, next to the `all` row for every song.
+
+Adding this to an existing sheet:
+
+1. Merge and deploy the frontend **first**: the older one misreads `all-YYYY` rows as
+   January of that year.
+2. Paste the updated `Code.gs` and `AppleMusic.gs`, then redeploy (**Manage deployments →
+   Edit → New version**). No `setup()` needed.
+3. Run **`seedAll2026DryRun`** and read the log, then **`seedAll2026`**. It copies the
+   master playlist's tracks to the All 2026 playlist (created as "FTA All 2026" if none
+   is picked in the app) and logs any it can't copy. If it stops part-way, wait a minute
+   and run it again: it only adds what's missing.
+4. Set the new playlist's share links from the app on the All 2026 pill.
 
 ## Email notifications (Subscriptions, Notes, Sends)
 
@@ -239,9 +257,11 @@ The **Playlists** tab still works too, if you'd rather edit it by hand:
 | ------- | -------------------------------- | ------------------------------- | -------------- |
 | 2026-07 | https://open.spotify.com/…       | https://music.apple.com/…       | p.xxxx         |
 | all     | https://open.spotify.com/…       | https://music.apple.com/…       | p.xxxx         |
+| all-2026 | https://open.spotify.com/…      | https://music.apple.com/…       | p.xxxx         |
 | active  |                                  | https://music.apple.com/…       | p.xxxx         |
 
 - `month` is `YYYY-MM`; the single `all` row is the master playlist of every song,
+  an `all-YYYY` row is the playlist of that year's songs,
   and the single `active` row is the rolling Active playlist.
 - Leave a URL cell blank if that platform doesn't have the playlist.
 - The app picks up changes on next load — no redeploy needed either way.

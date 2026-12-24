@@ -165,7 +165,8 @@ export async function sendNoteNow(fields) {
 // v6: Apple Music matching (appleId / artworkUrl / matchStatus, specs/002).
 // v7: Apple Music push (appleState, playlists' appleLibraryId, specs/003).
 // v8: holiday songs push to their christmas-YYYY playlist too.
-const MOCK_KEY = 'fta-mock-data-v8'
+// v9: All <year> playlists (all-YYYY rows, specs/005) and a song from 2025.
+const MOCK_KEY = 'fta-mock-data-v9'
 
 // The simulated Apple Music connection: localStorage['fta-mock-apple'] = 'ok'
 // (default) | 'fail' (pushes fail, e.g. a rate limit) | 'expired' (Chuck's token
@@ -270,7 +271,7 @@ const MOCK_SEED = {
       appleId: '893175788',
       artworkUrl: 'https://is1-ssl.mzstatic.com/image/thumb/Music116/v4/9d/0f/1c/9d0f1c2b-2fae-d8ac-3920-ce9ec5bc85b5/7982.jpg/100x100bb.jpg',
       matchStatus: 'matched',
-      // Made the month playlist but not the other two.
+      // Made the month and All <year> playlists but not the other two.
       appleState: 'failed:all,active:HTTP 429',
     },
     {
@@ -311,6 +312,17 @@ const MOCK_SEED = {
       appleId: '',
       artworkUrl: '',
       matchStatus: 'unmatched',
+    },
+    // From an earlier year: on All and All 2025, never All 2026.
+    {
+      id: 'seed-9',
+      song: 'Dreams',
+      artist: 'Fleetwood Mac',
+      genre: 'Rock',
+      userId: 'seed-u1',
+      notes: 'Never gets old.',
+      createdAt: '2025-12-15T12:00:00.000Z',
+      inPlaylists: 'true',
     },
   ],
   christmasSongs: [
@@ -375,6 +387,12 @@ const MOCK_SEED = {
       spotifyUrl: 'https://open.spotify.com/playlist/master-demo',
       appleMusicUrl: 'https://music.apple.com/playlist/master-demo',
       appleLibraryId: 'p.mockAll',
+    },
+    {
+      month: 'all-2026',
+      spotifyUrl: '',
+      appleMusicUrl: 'https://music.apple.com/playlist/all-2026-demo',
+      appleLibraryId: 'p.mockAll2026',
     },
     {
       month: 'active',
@@ -460,7 +478,7 @@ async function mockSetInPlaylists(collection, { inPlaylists, ...fields }) {
   const pushedAt = added ? song?.pushedAt || new Date().toISOString() : ''
   let appleState = ''
   if (added) {
-    const targets = collection === 'christmasSongs' ? ['holiday'] : ['month', 'all', 'active']
+    const targets = collection === 'christmasSongs' ? ['holiday'] : ['month', 'year', 'all', 'active']
     // A state already set means a repeat click: it's been handled.
     appleState = song?.appleState || mockPushState(song, targets)
     await new Promise((r) => setTimeout(r, 1200)) // pushes take a few seconds for real
@@ -498,7 +516,8 @@ async function mockListApplePlaylists() {
   if (mode === 'fail') throw new Error('Apple Music: HTTP 500')
   return [
     { id: 'p.mockActive', name: 'Fight the Algorithm' },
-    { id: 'p.mockAll', name: 'FTA - All of 2026' },
+    { id: 'p.mockAll', name: 'FTA - All' },
+    { id: 'p.mockAll2026', name: 'FTA All 2026' },
     { id: 'p.mockJul', name: 'FTA: July 2026' },
     { id: 'p.mockNow', name: 'FTA: This Month' },
     { id: 'p.mockHoliday2025', name: 'FTA 2025 Holidays' },
